@@ -66,9 +66,10 @@ Voice-first design is completely different from text chat: responses must stay u
 
 ## Testing Instructions for Judges
 1. **Option A — Dial Live (Fastest)**: Call our live Twilio hotline at **`<INSERT_TWILIO_PHONE_NUMBER>`** (free & available 24/7 through Feb 16, 2027).
-2. **Option B — Outbound Distress Call to Your Phone**: Open our hosted Mission Console at **`<INSERT_DEPLOYED_URL>`**, enter your phone number in E.164 format in **Judge Real Phone Trigger**, and click **CALL MY PHONE NOW**.
-3. **Option C — Watch Telemetry Live While Calling**: Keep the Mission Console open while on your phone call to watch real-time orbital decay radar, live schematics, and raw ConversationRelay WebSocket JSON frames!
-4. **Quick Cheat Sheet**:
+2. **Option B — Outbound Distress Call to Your Phone**: Open our hosted Mission Console at **https://signal-9-dead-orbit.onrender.com**, enter your phone number in E.164 format in **Judge Real Phone Trigger**, and click **CALL MY PHONE NOW**.
+3. **Option C — Watch Telemetry Live While Calling (or Browser Simulator)**: Keep **https://signal-9-dead-orbit.onrender.com** open while on your phone call to watch real-time orbital decay radar, live schematics, and raw ConversationRelay WebSocket JSON frames (or click **CONNECT COMMS LINK** to run the same `/ws/relay` protocol in-browser).
+4. **Public Source Code (MIT License)**: **https://github.com/eiekfw/signal-9-dead-orbit**
+5. **Quick Cheat Sheet**:
    - Interrupt Mara mid-sentence to test **Barge-in**.
    - Punch **`4729#`** to unlock Bulkhead Beta.
    - Press **`*`** to switch live voices mid-call to **AEGIS-9 (`en-GB`)**.

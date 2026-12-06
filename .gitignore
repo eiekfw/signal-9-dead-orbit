@@ -6,3 +6,5 @@ public/audio/*.wav
 *.log
 .DS_Store
 Thumbs.db
+track1-relayops/
+

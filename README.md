@@ -1,8 +1,16 @@
 # SIGNAL-9: Dead Orbit
 
-**A real-time, voice-first interactive orbital survival NPC built on Twilio ConversationRelay & Google Gemini.**
+[![CI](https://github.com/eiekfw/signal-9-dead-orbit/actions/workflows/ci.yml/badge.svg)](https://github.com/eiekfw/signal-9-dead-orbit/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8.svg)](./LICENSE)
+[![Live Demo](https://img.shields.io/badge/Live%20HUD-signal--9--dead--orbit.onrender.com-22c55e)](https://signal-9-dead-orbit.onrender.com)
+
+**A real-time, voice-first interactive orbital survival NPC built on Twilio ConversationRelay & Google Gemini 3.5 Flash-Lite.**
 
 > *Built for the [Twilio Voice AI Hackathon](https://twilio.devpost.com/) — Track 2: The Voice-First NPC.*
+>
+> **Live Mission Control HUD & Simulator**: **[https://signal-9-dead-orbit.onrender.com](https://signal-9-dead-orbit.onrender.com)**
+
+![SIGNAL-9: Dead Orbit Cover](./docs/cover.png)
 
 When you dial **SIGNAL-9** (or trigger a live distress call to your phone from the Mission Console), your phone becomes an orbital rescue comms terminal linked to **Dr. Mara Vance**, a stranded systems engineer aboard decaying **Orbital Station 9**. Oxygen is falling, Bulkhead Beta is magnetically jammed, and the ship's cold mainframe AI (**AEGIS-9**) has locked auxiliary reactor power under Quarantine Directive 7.
 
