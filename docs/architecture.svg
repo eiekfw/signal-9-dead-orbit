@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 660" width="1200" height="660" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#050b16"/>
+      <stop offset="100%" stop-color="#0a1628"/>
+    </linearGradient>
+    <linearGradient id="twilioGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b0c17"/>
+      <stop offset="100%" stop-color="#1f0912"/>
+    </linearGradient>
+    <linearGradient id="serverGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0c2540"/>
+      <stop offset="100%" stop-color="#09192c"/>
+    </linearGradient>
+    <linearGradient id="geminiGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1e1542"/>
+      <stop offset="100%" stop-color="#110e29"/>
+    </linearGradient>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrowRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f43f5e"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2dd4bf"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="660" fill="url(#bgGrad)" rx="16"/>
+  <g stroke="#10253f" stroke-width="1" opacity="0.55">
+    <line x1="0" y1="90" x2="1200" y2="90"/>
+    <line x1="0" y1="600" x2="1200" y2="600"/>
+  </g>
+
+  <!-- Title Header -->
+  <circle cx="44" cy="46" r="8" fill="#22c55e"/>
+  <text x="64" y="44" fill="#f8fafc" font-size="22" font-weight="700" letter-spacing="2">SIGNAL-9 // DEAD ORBIT — SYSTEM ARCHITECTURE</text>
+  <text x="64" y="68" fill="#7dd3fc" font-size="12" letter-spacing="1">TWILIO CONVERSATIONRELAY (BIDIRECTIONAL WSS) × GOOGLE GEMINI 3.5 FLASH-LITE × LIVE ORBITAL TELEMETRY</text>
+
+  <!-- Box 1: Caller / Real Phone -->
+  <g transform="translate(36, 145)">
+    <rect width="220" height="190" rx="12" fill="#0b1a2e" stroke="#38bdf8" stroke-width="1.8"/>
+    <text x="16" y="30" fill="#38bdf8" font-size="13" font-weight="700">1. CALLER / JUDGE PHONE</text>
+    <line x1="16" y1="42" x2="204" y2="42" stroke="#1e3a5f"/>
+    <text x="16" y="68" fill="#e2e8f0" font-size="11">• Inbound Dial-In Hotline</text>
+    <text x="16" y="90" fill="#e2e8f0" font-size="11">• Outbound Distress Call</text>
+    <text x="16" y="112" fill="#e2e8f0" font-size="11">• Live Voice + Barge-In</text>
+    <text x="16" y="134" fill="#fbbf24" font-size="11">• Physical DTMF Keypad:</text>
+    <text x="26" y="154" fill="#94a3b8" font-size="10.5">4729# Airlock  |  * Switch AI</text>
+    <text x="26" y="172" fill="#94a3b8" font-size="10.5">804#  Reactor  |  911# Burn</text>
+  </g>
+
+  <!-- Box 2: Twilio Cloud -->
+  <g transform="translate(320, 130)">
+    <rect width="265" height="225" rx="12" fill="url(#twilioGrad)" stroke="#f43f5e" stroke-width="2"/>
+    <text x="16" y="30" fill="#fda4af" font-size="13" font-weight="700">2. TWILIO VOICE PLATFORM</text>
+    <line x1="16" y1="42" x2="249" y2="42" stroke="#7f1d1d"/>
+    <text x="16" y="66" fill="#fff1f2" font-size="11.5" font-weight="700">ConversationRelay Engine</text>
+    <text x="16" y="88" fill="#fecdd3" font-size="10.5">• Deepgram nova-2-general STT</text>
+    <text x="16" y="108" fill="#fecdd3" font-size="10.5">• Dual Google Journey Voices:</text>
+    <text x="26" y="126" fill="#7dd3fc" font-size="10">en-US-Journey-F (Dr. Mara)</text>
+    <text x="26" y="143" fill="#fcd34d" font-size="10">en-GB-Journey-D (AEGIS-9)</text>
+    <text x="16" y="166" fill="#fecdd3" font-size="10.5">• Real-Time Barge-In Detection</text>
+    <text x="16" y="186" fill="#fecdd3" font-size="10.5">• DTMF Capture &amp; WAV Playback</text>
+    <text x="16" y="206" fill="#fecdd3" font-size="10.5">• Outbound Voice REST API</text>
+  </g>
+
+  <!-- Box 3: SIGNAL-9 Fastify Server -->
+  <g transform="translate(650, 118)">
+    <rect width="275" height="250" rx="12" fill="url(#serverGrad)" stroke="#2dd4bf" stroke-width="2"/>
+    <text x="16" y="30" fill="#5eead4" font-size="13" font-weight="700">3. SIGNAL-9 NODE.JS ENGINE</text>
+    <line x1="16" y1="42" x2="259" y2="42" stroke="#164e63"/>
+    <text x="16" y="66" fill="#e2e8f0" font-size="11">• POST /twiml (&lt;ConversationRelay&gt;)</text>
+    <text x="16" y="88" fill="#e2e8f0" font-size="11">• WSS /ws/relay Protocol Handler</text>
+    <text x="16" y="110" fill="#fbbf24" font-size="11">• AbortController Barge-In Pruner</text>
+    <text x="16" y="132" fill="#e2e8f0" font-size="11">• 5s Orbital Physics State Machine</text>
+    <text x="16" y="154" fill="#e2e8f0" font-size="11">• DTMF Override Decoder</text>
+    <text x="16" y="176" fill="#e2e8f0" font-size="11">• Procedural PCM WAV Synthesizer</text>
+    <text x="26" y="194" fill="#94a3b8" font-size="10">(airlock, alarm, surge, thrusters)</text>
+    <text x="16" y="216" fill="#e2e8f0" font-size="11">• SSE Event Bus (/api/events)</text>
+    <text x="16" y="236" fill="#e2e8f0" font-size="11">• X-Twilio-Signature Guard</text>
+  </g>
+
+  <!-- Box 4: Google Gemini -->
+  <g transform="translate(970, 130)">
+    <rect width="196" height="225" rx="12" fill="url(#geminiGrad)" stroke="#a78bfa" stroke-width="2"/>
+    <text x="14" y="30" fill="#c4b5fd" font-size="13" font-weight="700">4. GOOGLE GEMINI</text>
+    <line x1="14" y1="42" x2="182" y2="42" stroke="#4c1d95"/>
+    <text x="14" y="66" fill="#ede9fe" font-size="11.5" font-weight="700">3.5 Flash-Lite</text>
+    <text x="14" y="88" fill="#ddd6fe" font-size="10.5">• Token Streaming</text>
+    <text x="14" y="108" fill="#ddd6fe" font-size="10.5">• Function Calling:</text>
+    <text x="20" y="126" fill="#a5f3fc" font-size="9.5">broadcast_schematic</text>
+    <text x="20" y="142" fill="#a5f3fc" font-size="9.5">switch_radio_channel</text>
+    <text x="20" y="158" fill="#a5f3fc" font-size="9.5">trigger_airlock</text>
+    <text x="20" y="174" fill="#a5f3fc" font-size="9.5">reroute_reactor</text>
+    <text x="20" y="190" fill="#a5f3fc" font-size="9.5">fire_stabilizer_burn</text>
+    <text x="14" y="212" fill="#fbbf24" font-size="10">• Sub-1s TTFT + Fallback</text>
+  </g>
+
+  <!-- Box 5: SQLite Persistence -->
+  <g transform="translate(650, 430)">
+    <rect width="275" height="140" rx="12" fill="#091526" stroke="#38bdf8" stroke-width="1.6"/>
+    <text x="16" y="28" fill="#38bdf8" font-size="12.5" font-weight="700">5. SQLITE CALLER MEMORY (node:sqlite)</text>
+    <line x1="16" y1="39" x2="259" y2="39" stroke="#1e3a5f"/>
+    <text x="16" y="62" fill="#e2e8f0" font-size="10.5">• Keyed by Caller Phone (E.164 `from`)</text>
+    <text x="16" y="82" fill="#e2e8f0" font-size="10.5">• Persists O₂%, Orbit, Stage &amp; Callsign</text>
+    <text x="16" y="102" fill="#e2e8f0" font-size="10.5">• Cross-Call Continuity on Callback</text>
+    <text x="16" y="122" fill="#86efac" font-size="10.5">• Hall of Rescuers Leaderboard &amp; Logs</text>
+  </g>
+
+  <!-- Box 6: Mission Control HUD & Simulator -->
+  <g transform="translate(36, 430)">
+    <rect width="549" height="140" rx="12" fill="#091526" stroke="#f59e0b" stroke-width="1.8"/>
+    <text x="16" y="28" fill="#fbbf24" font-size="12.5" font-weight="700">6. LIVE ORBITAL MISSION CONTROL HUD &amp; BROWSER SIMULATOR</text>
+    <line x1="16" y1="39" x2="533" y2="39" stroke="#78350f"/>
+    <text x="16" y="62" fill="#e2e8f0" font-size="10.5">• Live Orbital Decay Radar, O₂ / Hull / Power Bus Gauges &amp; Encrypted Schematic Feed</text>
+    <text x="16" y="82" fill="#e2e8f0" font-size="10.5">• Real-Time ConversationRelay JSON Frame Inspector (setup, prompt, interrupt, dtmf, text, play, language)</text>
+    <text x="16" y="102" fill="#fda4af" font-size="10.5">• Judge One-Click Outbound Distress Call Trigger (POST /api/outbound-call)</text>
+    <text x="16" y="122" fill="#5eead4" font-size="10.5">• Built-In Browser Voice + 12-Key DTMF Simulator (shares exact /ws/relay endpoint)</text>
+  </g>
+
+  <!-- Arrows -->
+  <!-- Phone <-> Twilio -->
+  <line x1="256" y1="225" x2="314" y2="225" stroke="#f43f5e" stroke-width="2.2" marker-end="url(#arrowRed)" marker-start="url(#arrowRed)"/>
+  <text x="260" y="213" fill="#fda4af" font-size="9.5">PSTN Voice</text>
+  <text x="265" y="242" fill="#fbbf24" font-size="9.5">+ DTMF</text>
+
+  <!-- Twilio <-> Server -->
+  <line x1="585" y1="190" x2="644" y2="190" stroke="#2dd4bf" stroke-width="2.2" marker-end="url(#arrowTeal)"/>
+  <text x="590" y="176" fill="#5eead4" font-size="9">setup/prompt</text>
+  <text x="588" y="205" fill="#5eead4" font-size="9">interrupt/dtmf</text>
+
+  <line x1="644" y1="265" x2="585" y2="265" stroke="#f59e0b" stroke-width="2.2" marker-end="url(#arrowAmber)"/>
+  <text x="593" y="254" fill="#fcd34d" font-size="9">text / play</text>
+  <text x="587" y="280" fill="#fcd34d" font-size="9">language / end</text>
+
+  <!-- Server <-> Gemini -->
+  <line x1="925" y1="235" x2="964" y2="235" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrowCyan)" marker-start="url(#arrowCyan)"/>
+  <text x="927" y="220" fill="#c4b5fd" font-size="9">Stream</text>
+  <text x="927" y="252" fill="#c4b5fd" font-size="9">+ Tools</text>
+
+  <!-- Server <-> SQLite -->
+  <line x1="787" y1="368" x2="787" y2="424" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowCyan)" marker-start="url(#arrowCyan)"/>
+
+  <!-- Server -> HUD (SSE) -->
+  <path d="M 650 340 L 615 340 L 615 480 L 591 480" fill="none" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrowAmber)"/>
+  <text x="598" y="405" fill="#fcd34d" font-size="9.5" transform="rotate(-90 598 405)">SSE Live</text>
+
+  <!-- HUD -> Twilio (Outbound Call) -->
+  <path d="M 452 430 L 452 361" fill="none" stroke="#f43f5e" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#arrowRed)"/>
+  <text x="460" y="400" fill="#fda4af" font-size="9.5">Outbound Trigger</text>
+
+  <!-- Footer -->
+  <text x="36" y="634" fill="#64748b" font-size="11">Twilio Voice AI Hackathon 2026–2027 • Track 2: The Voice-First NPC • Open Source (MIT License)</text>
+  <text x="945" y="634" fill="#38bdf8" font-size="11">Zero-Copyright Procedural WAVs</text>
+</svg>
