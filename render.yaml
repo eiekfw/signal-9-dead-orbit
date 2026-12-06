@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: signal-9-dead-orbit
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node src/server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.14.0
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: TWILIO_VALIDATE_SIGNATURE
+        value: "false"
+      - key: TWILIO_SMS_ENABLED
+        value: "false"
