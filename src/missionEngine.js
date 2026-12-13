@@ -352,10 +352,14 @@ export function processDtmfDigit(state, digit) {
     };
   }
 
-  // Pound (#) submits the buffered code
+  // Pound (#) submits the buffered code (ignore trailing # right after an auto-triggered code cleared the buffer)
   if (d === '#') {
     const code = state.dtmfBuffer;
     state.dtmfBuffer = '';
+    if (!code) {
+      saveMissionState(state.callerId, state);
+      return { action: 'IGNORED_TRAILING_POUND', digit: d };
+    }
     return evaluateSubmittedCode(state, code);
   }
 
