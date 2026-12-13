@@ -59,7 +59,7 @@ test('Mission engine handles full DTMF 3-stage rescue, wrong code rejection, cha
   assert.equal(bad.sfx, 'keypad-reject');
   assert.equal(state.stage, 'BULKHEAD_BETA');
 
-  // Valid Bulkhead Beta code 4729
+  // Valid Bulkhead Beta code 4729 followed by real-phone trailing '#'
   processDtmfDigit(state, '4');
   processDtmfDigit(state, '7');
   processDtmfDigit(state, '2');
@@ -68,6 +68,9 @@ test('Mission engine handles full DTMF 3-stage rescue, wrong code rejection, cha
   assert.equal(unlocked.sfx, 'airlock-unlock');
   assert.equal(state.stage, 'AEGIS_OVERRIDE');
   assert.equal(state.bulkheads.beta, 'OPEN');
+  const trailingPound = processDtmfDigit(state, '#');
+  assert.equal(trailingPound.action, 'IGNORED_TRAILING_POUND');
+  assert.equal(state.stage, 'AEGIS_OVERRIDE');
 
   // Star (*) switches live radio channel to AEGIS-9
   const sw = processDtmfDigit(state, '*');
