@@ -8,7 +8,8 @@
 
 > *Built for the [Twilio Voice AI Hackathon](https://twilio.devpost.com/) — Track 2: The Voice-First NPC.*
 >
-> **Live Mission Control HUD & Simulator**: **[https://signal-9-dead-orbit.onrender.com](https://signal-9-dead-orbit.onrender.com)**
+> **Dial Live Hotline**: **`+1 (517) 768-4848`** (`+15177684848`)
+> **Live Mission Control HUD & Outbound Trigger**: **[https://signal-9-dead-orbit.onrender.com](https://signal-9-dead-orbit.onrender.com)**
 
 ![SIGNAL-9: Dead Orbit Cover](./docs/cover.png)
 
