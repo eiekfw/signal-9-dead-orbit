@@ -71,6 +71,7 @@ const el = {
 let audioEnabled = true;
 let simSocket = null;
 let simCallSid = null;
+let activeCallerId = SIM_CALLER_ID;
 let currentVoiceLang = 'en-US';
 let currentSpokenBuffer = '';
 let spokenCharIndex = 0;
@@ -379,6 +380,7 @@ function connectSse() {
 
   es.addEventListener('call_connected', (e) => {
     const data = JSON.parse(e.data);
+    if (data.callerId) activeCallerId = data.callerId;
     el.linkBeacon.className = 'beacon live';
     el.callStatusPill.textContent = `Live (${data.source === 'twilio' ? 'Twilio' : 'Simulator'})`;
     renderTelemetry(data.summary);
@@ -403,6 +405,7 @@ function connectSse() {
 
   es.addEventListener('telemetry', (e) => {
     const data = JSON.parse(e.data);
+    if (data.callerId) activeCallerId = data.callerId;
     renderTelemetry(data.summary);
   });
 
@@ -694,12 +697,24 @@ el.btnToggleAudio.addEventListener('click', () => {
 });
 
 el.btnResetMission.addEventListener('click', async () => {
-  const res = await fetch(`/api/missions/${encodeURIComponent(SIM_CALLER_ID)}/reset`, { method: 'POST' }).then((r) => r.json());
-  renderTelemetry(res.summary);
+  const targets = new Set([SIM_CALLER_ID]);
+  if (activeCallerId) targets.add(activeCallerId);
+  const typedPhone = el.outboundPhone?.value?.trim();
+  if (typedPhone && /^\+[1-9]\d{6,14}$/.test(typedPhone)) targets.add(typedPhone);
+
+  let latestSummary = null;
+  for (const id of targets) {
+    const res = await fetch(`/api/missions/${encodeURIComponent(id)}/reset`, { method: 'POST' }).then((r) => r.json());
+    if (res.summary) latestSummary = res.summary;
+  }
+  if (latestSummary) renderTelemetry(latestSummary);
   el.schematicId.textContent = 'Reset';
   el.schematicDot.classList.remove('has-data');
   el.schematicDiagram.textContent = 'Mission reset to Stage 1 (Bulkhead Beta). Connect or dial to start fresh.';
-  appendTranscript({ isEvent: true, text: 'MISSION RESET · Station 9 returned to Stage 1 crisis telemetry.' });
+  appendTranscript({
+    isEvent: true,
+    text: `MISSION RESET · Reset ${targets.size} caller profile(s) back to Stage 1 crisis telemetry.`,
+  });
 });
 
 el.btnClearFrames.addEventListener('click', () => {
