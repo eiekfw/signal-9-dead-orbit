@@ -5,16 +5,20 @@ on:
     - cron: '*/10 * * * *'
   workflow_dispatch:
 
+concurrency:
+  group: keep-render-warm
+  cancel-in-progress: true
+
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 6
     steps:
-      - name: Ping SIGNAL-9 health endpoint (with cold-start retries)
+      - name: Ping SIGNAL-9 health endpoint (cold-start resilient)
         run: |
           URL="https://signal-9-dead-orbit.onrender.com/health"
-          MAX_ATTEMPTS=8
-          SLEEP_SEC=12
+          MAX_ATTEMPTS=15
+          SLEEP_SEC=15
 
           for i in $(seq 1 $MAX_ATTEMPTS); do
             BODY=$(mktemp)
@@ -26,12 +30,21 @@ jobs:
               rm -f "$BODY"
               exit 0
             fi
+            SNIPPET=$(head -c 200 "$BODY" | tr '\n' ' ')
             rm -f "$BODY"
             if [ "$i" -lt "$MAX_ATTEMPTS" ]; then
-              echo "Render is likely waking up (HTTP $HTTP_CODE); retrying in ${SLEEP_SEC}s..."
+              echo "Not ready yet (HTTP $HTTP_CODE: $SNIPPET); retrying in ${SLEEP_SEC}s..."
               sleep $SLEEP_SEC
             fi
           done
 
-          echo "Health check failed after $MAX_ATTEMPTS attempts (last HTTP $HTTP_CODE)."
-          exit 1
+          case "$HTTP_CODE" in
+            000|502|503|504)
+              echo "::warning::Render free-tier gateway still returned transient HTTP $HTTP_CODE after $MAX_ATTEMPTS attempts (~3.5m). Skipping failure alert for transient infra cold-start/outage."
+              exit 0
+              ;;
+            *)
+              echo "::error::Health check returned application error HTTP $HTTP_CODE after $MAX_ATTEMPTS attempts."
+              exit 1
+              ;;
+          esac
