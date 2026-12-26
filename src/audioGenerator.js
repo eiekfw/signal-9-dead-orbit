@@ -216,6 +216,38 @@ function buildRadioStatic() {
   return out;
 }
 
+function buildJettisonVent() {
+  const dur = 2.0;
+  const len = Math.floor(SAMPLE_RATE * dur);
+  const out = new Float32Array(len);
+  const noise = seededNoise(660909);
+  let lp = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / SAMPLE_RATE;
+    let val = 0;
+    // Explosive separation bolts at t=0.05..0.32
+    if (t >= 0.04 && t < 0.32) {
+      const lt = t - 0.04;
+      val += Math.sin(2 * Math.PI * (185 - lt * 340) * lt) * Math.exp(-lt * 11) * 0.78;
+      val += noise() * Math.exp(-lt * 16) * 0.42;
+    }
+    // Vacuum decompression vent whoosh at t=0.28..1.45
+    if (t >= 0.28 && t < 1.45) {
+      const vt = t - 0.28;
+      lp = lp * 0.84 + noise() * 0.16;
+      val += lp * 1.45 * Math.sin((vt / 1.17) * Math.PI) * 0.55;
+    }
+    // Cold descending protocol tones at t=1.35..1.95
+    if (t >= 1.35) {
+      const ct = t - 1.35;
+      const freq = ct < 0.28 ? 587.33 : 392.0;
+      val += Math.sin(2 * Math.PI * freq * ct) * 0.28 * Math.exp(-((ct % 0.28)) * 4.5);
+    }
+    out[i] = val * envelope(t, dur, 0.015, 0.08);
+  }
+  return out;
+}
+
 export const AUDIO_MANIFEST = {
   alarm: { file: 'alarm.wav', generator: buildAlarm },
   'airlock-unlock': { file: 'airlock-unlock.wav', generator: buildAirlockUnlock },
@@ -226,6 +258,7 @@ export const AUDIO_MANIFEST = {
   'keypad-beep': { file: 'keypad-beep.wav', generator: buildKeypadBeep },
   'keypad-reject': { file: 'keypad-reject.wav', generator: buildKeypadReject },
   'radio-static': { file: 'radio-static.wav', generator: buildRadioStatic },
+  'jettison-vent': { file: 'jettison-vent.wav', generator: buildJettisonVent },
 };
 
 export function ensureAudioAssets() {

@@ -13,13 +13,20 @@ function escapeXml(str) {
 
 export function buildWelcomeGreeting(callerId, mode = 'inbound') {
   const existing = callerId ? loadMissionState(callerId) : null;
+  const name = existing?.callerName ? `${existing.callerName}, ` : '';
+
+  if (mode === 'callback' && existing) {
+    const stageText = String(existing.stage || 'BULKHEAD_BETA').replace(/_/g, ' ').toLowerCase();
+    return `Solar interference cleared—we are back on line! ${name}this is Doctor Mara Vance calling you back from Orbital Station 9. Oxygen is at ${existing.o2Pct} percent and we are resuming right at ${stageText}. Are you still with me?`;
+  }
   if (existing && existing.stage === 'RESCUED') {
-    const name = existing.callerName ? `${existing.callerName}, ` : '';
-    return `${name}you actually called back! Station 9 is holding steady at 402 kilometers thanks to you. Want to review the black box logs, or run a fresh orbital crisis simulation?`;
+    return `${name}you actually called back! Station 9 is holding steady at 402 kilometers with Research Module 9 intact thanks to you. Want to review the black box debrief, or reset and test the alternate Cold Protocol branch?`;
+  }
+  if (existing && existing.stage === 'COLD_PROTOCOL') {
+    return `${name}link restored. Station 9 is stabilized at 398 kilometers under Cold Protocol—Research Module 9 is gone, though Mara survived. Want to review the black box log, or reset to try saving the lab?`;
   }
   if (existing && existing.callCount >= 1) {
-    const name = existing.callerName ? `${existing.callerName}, ` : '';
-    return `Wait—${name}thank god you called back! This is Mara on Station 9. Oxygen is at ${existing.o2Pct} percent and we are still on stage ${existing.stage.replace('_', ' ').toLowerCase()}. Talk to me—are you ready to finish this?`;
+    return `Wait—${name}thank god you called back! This is Mara on Station 9. Oxygen is at ${existing.o2Pct} percent and we are still on stage ${existing.stage.replace(/_/g, ' ').toLowerCase()}. Talk to me—are you ready to finish this?`;
   }
   if (mode === 'outbound') {
     return 'Mayday, mayday! Thank god you answered! This is Doctor Mara Vance aboard Orbital Station 9! A micro-meteoroid just ruptured Sector Gamma, oxygen is down to 24 percent, and Bulkhead Beta is jammed shut! Can you hear me—what is your callsign?';
@@ -48,7 +55,7 @@ export function buildConversationRelayTwiml({
       welcomeGreetingInterruptible="any"
       dtmfDetection="true"
       interruptible="any"
-      interruptSensitivity="medium"
+      interruptSensitivity="${escapeXml(config.interruptSensitivity)}"
       preemptible="true"
       ttsProvider="${escapeXml(mara.ttsProvider)}"
       voice="${escapeXml(mara.voice)}"
@@ -89,7 +96,7 @@ export function validateTwilioRequest(req, publicHttpBase) {
   );
 }
 
-export async function triggerOutboundDistressCall({ to, publicHttpBase, callerName }) {
+export async function triggerOutboundDistressCall({ to, publicHttpBase, callerName, mode = 'outbound' }) {
   if (!isTwilioConfigured()) {
     throw new Error(
       'Twilio credentials (TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER) are not configured yet. Use the built-in Browser Voice Simulator or add credentials to .env.'
@@ -102,7 +109,7 @@ export async function triggerOutboundDistressCall({ to, publicHttpBase, callerNa
 
   const client = twilio(config.twilioAccountSid, config.twilioAuthToken);
   const query = new URLSearchParams({
-    mode: 'outbound',
+    mode: mode === 'callback' ? 'callback' : 'outbound',
     caller: cleanedTo,
     ...(callerName ? { name: callerName } : {}),
   });
@@ -118,6 +125,7 @@ export async function triggerOutboundDistressCall({ to, publicHttpBase, callerNa
     callSid: call.sid,
     to: cleanedTo,
     from: config.twilioPhoneNumber,
+    mode: mode === 'callback' ? 'callback' : 'outbound',
     status: call.status,
   };
 }

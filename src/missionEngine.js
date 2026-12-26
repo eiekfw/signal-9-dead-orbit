@@ -3,6 +3,7 @@ import { deleteMissionState, loadMissionState, saveMissionState } from './db.js'
 export const MISSION_CODES = {
   BULKHEAD_BETA: '4729',
   REACTOR_REROUTE: '804',
+  QUARANTINE_JETTISON: '660',
   THRUSTER_BURN: '911',
 };
 
@@ -24,14 +25,16 @@ export const SCHEMATICS = {
   REACTOR_AUX: {
     id: 'SCHEM-AUX-804',
     sector: 'REACTOR_AUX',
-    title: 'AEGIS-9 // AUXILIARY REACTOR BUS REROUTE',
+    title: 'AEGIS-9 // DIRECTIVE 7 QUARANTINE DILEMMA',
     code: MISSION_CODES.REACTOR_REROUTE,
-    summary: 'Directive 7 holds Aux Reactor at 0%. Press * to patch AEGIS-9, then dial 8-0-4-# (or authorize override).',
+    summary:
+      'Press [*] to patch AEGIS-9. Moral Branch: dial 8-0-4-# to override quarantine & save lab, OR 6-6-0-# to execute Cold Protocol pod jettison.',
     diagram: [
       '┌──────────────────────────────────────────┐',
-      '│  AEGIS-9 DIRECTIVE 7 // POWER QUARANTINE │',
-      '│  AUX CORE [LOCKED] ──▶ THRUSTER BUS      │',
-      '│  CHANNEL SWITCH: [*]  OVERRIDE: 8-0-4 #  │',
+      '│  AEGIS-9 DIRECTIVE 7 // BIO-QUARANTINE   │',
+      '│  [8-0-4 #] OVERRIDE -> SAVE LAB & ARM RCS│',
+      '│  [6-6-0 #] JETTISON -> COLD PROTOCOL END │',
+      '│  CHANNEL SWITCH: [*] MARA <-> AEGIS-9    │',
       '└──────────────────────────────────────────┘',
     ].join('\n'),
   },
@@ -51,14 +54,19 @@ export const SCHEMATICS = {
   },
 };
 
+export function isMissionComplete(state) {
+  return state?.stage === 'RESCUED' || state?.stage === 'COLD_PROTOCOL';
+}
+
 export function createInitialMission(callerId) {
   const now = new Date().toISOString();
   return {
     callerId,
     callerName: null,
     callCount: 0,
-    stage: 'BULKHEAD_BETA', // BULKHEAD_BETA -> AEGIS_OVERRIDE -> ORBITAL_BURN -> RESCUED
-    activeChannel: 'MARA',  // MARA (en-US) | AEGIS (en-GB)
+    stage: 'BULKHEAD_BETA', // BULKHEAD_BETA -> AEGIS_OVERRIDE -> ORBITAL_BURN -> RESCUED | COLD_PROTOCOL
+    endingType: null, // 'HEROIC_RESCUE' | 'COLD_PROTOCOL'
+    activeChannel: 'MARA', // MARA (en-US) | AEGIS (en-GB)
     o2Pct: 24.0,
     hullIntegrityPct: 68,
     altitudeKm: 176.4,
@@ -73,15 +81,21 @@ export function createInitialMission(callerId) {
       beta: 'LOCKED_FAULT',
       gamma: 'DEPRESSURIZED',
     },
+    researchPod: 'CONTAINED', // CONTAINED | JETTISONED
     aegisQuarantine: true,
     thrustersArmed: false,
     dtmfBuffer: '',
+    lastDtmfAt: 0,
     schematicsSent: [],
+    debrief: null,
+    blackoutCallbackScheduledAt: null,
     stats: {
       bargeIns: 0,
+      echoSuppressed: 0,
       dtmfPresses: 0,
       channelSwitches: 0,
       toolCalls: 0,
+      ttftSamples: [],
     },
     history: [], // { role: 'user' | 'assistant', speaker?: 'MARA'|'AEGIS', text, interrupted?: boolean, ts }
     createdAt: now,
@@ -89,9 +103,20 @@ export function createInitialMission(callerId) {
   };
 }
 
+function hydrateState(raw, callerId) {
+  const base = createInitialMission(callerId);
+  return {
+    ...base,
+    ...raw,
+    powerBus: { ...base.powerBus, ...(raw?.powerBus || {}) },
+    bulkheads: { ...base.bulkheads, ...(raw?.bulkheads || {}) },
+    stats: { ...base.stats, ...(raw?.stats || {}), ttftSamples: Array.isArray(raw?.stats?.ttftSamples) ? raw.stats.ttftSamples : [] },
+  };
+}
+
 export function getOrCreateMission(callerId) {
   const existing = loadMissionState(callerId);
-  if (existing) return existing;
+  if (existing) return hydrateState(existing, callerId);
   const fresh = createInitialMission(callerId);
   saveMissionState(callerId, fresh);
   return fresh;
@@ -108,18 +133,20 @@ export function startCallOnMission(callerId) {
   const state = getOrCreateMission(callerId);
   state.callCount += 1;
   state.dtmfBuffer = '';
+  state.blackoutCallbackScheduledAt = null;
   saveMissionState(callerId, state);
   return state;
 }
 
 export function tickOrbitalPhysics(state, secondsElapsed = 5) {
-  if (state.stage === 'RESCUED') {
-    state.o2Pct = Math.min(96.0, Number((state.o2Pct + 0.4).toFixed(1)));
-    state.altitudeKm = Math.min(408.0, Number((state.altitudeKm + 0.6).toFixed(1)));
+  if (isMissionComplete(state)) {
+    const targetO2 = state.stage === 'COLD_PROTOCOL' ? 74.0 : 96.0;
+    const targetAlt = state.stage === 'COLD_PROTOCOL' ? 399.5 : 408.0;
+    state.o2Pct = Math.min(targetO2, Number((state.o2Pct + 0.4).toFixed(1)));
+    state.altitudeKm = Math.min(targetAlt, Number((state.altitudeKm + 0.6).toFixed(1)));
     return state;
   }
 
-  // Dramatic but fair decay curves so judges feel real urgency without unfair early game-over
   const o2Rate = state.bulkheads.beta === 'OPEN' ? 0.12 : 0.28;
   state.o2Pct = Math.max(7.2, Number((state.o2Pct - (o2Rate * secondsElapsed) / 5).toFixed(1)));
 
@@ -128,6 +155,22 @@ export function tickOrbitalPhysics(state, secondsElapsed = 5) {
 
   saveMissionState(state.callerId, state);
   return state;
+}
+
+export function recordTtftSample(state, ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms) || ms <= 0) return;
+  state.stats.ttftSamples = state.stats.ttftSamples || [];
+  state.stats.ttftSamples.push(Math.round(ms));
+  if (state.stats.ttftSamples.length > 30) {
+    state.stats.ttftSamples = state.stats.ttftSamples.slice(-30);
+  }
+  saveMissionState(state.callerId, state);
+}
+
+export function getAverageTtftMs(state) {
+  const arr = state?.stats?.ttftSamples || [];
+  if (!arr.length) return 0;
+  return Math.round(arr.reduce((sum, n) => sum + n, 0) / arr.length);
 }
 
 export function recordTurn(state, { role, speaker, text, interrupted = false }) {
@@ -227,7 +270,8 @@ export function attemptBulkheadOverride(state, rawCode) {
     sfx: 'airlock-unlock',
     stageChanged: true,
     newStage: state.stage,
-    message: 'Bulkhead Beta magnetic seal released! Reserve O2 scrubbers online (+11.5% O2). WARNING: AEGIS-9 Directive 7 has locked Auxiliary Reactor power. Switch to AEGIS-9 (press * or ask to patch AEGIS) and authorize code 804.',
+    message:
+      'Bulkhead Beta magnetic seal released! Reserve O2 scrubbers online (+11.5% O2). WARNING: AEGIS-9 Directive 7 has quarantined Research Module 9 and locked Auxiliary Reactor power. Switch to AEGIS-9 (press *), then choose 804# to override quarantine or 660# to jettison the research pod.',
   };
 }
 
@@ -235,7 +279,7 @@ export function attemptReactorReroute(state, rawCode) {
   const digits = String(rawCode || '').replace(/\D/g, '');
   state.stats.toolCalls += 1;
 
-  if (!state.aegisQuarantine) {
+  if (!state.aegisQuarantine && state.stage !== 'AEGIS_OVERRIDE') {
     return {
       ok: true,
       alreadyDone: true,
@@ -249,7 +293,7 @@ export function attemptReactorReroute(state, rawCode) {
     return {
       ok: false,
       sfx: 'keypad-reject',
-      message: `AEGIS-9 rejected reactor authorization ${digits || 'EMPTY'}. Directive 7 requires code 804.`,
+      message: `AEGIS-9 rejected reactor authorization ${digits || 'EMPTY'}. Directive 7 override requires 804 (or 660 for Cold Protocol jettison).`,
     };
   }
 
@@ -269,7 +313,64 @@ export function attemptReactorReroute(state, rawCode) {
     sfx: 'power-surge',
     stageChanged: true,
     newStage: state.stage,
-    message: 'Directive 7 overridden! Auxiliary Reactor routed to RCS Thruster Bus (100% power). Orbit still decaying—enter 9-1-1-# or command Ignition 911 to fire orbital stabilizers!',
+    message:
+      'Directive 7 overridden! Research Module 9 preserved and Auxiliary Reactor routed to RCS Thruster Bus (100% power). Orbit still decaying—enter 9-1-1-# or command Ignition 911 to fire orbital stabilizers!',
+  };
+}
+
+export function attemptQuarantineJettison(state, rawCode) {
+  const digits = String(rawCode || '').replace(/\D/g, '');
+  state.stats.toolCalls += 1;
+
+  if (state.stage === 'COLD_PROTOCOL') {
+    return {
+      ok: true,
+      alreadyDone: true,
+      sfx: 'keypad-beep',
+      message: 'Cold Protocol already executed. Research Module 9 has been jettisoned and orbit stabilized.',
+    };
+  }
+
+  if (state.stage === 'RESCUED') {
+    return {
+      ok: false,
+      sfx: 'keypad-reject',
+      message: 'Station 9 is already rescued under Heroic Rescue ending. Reset mission to explore Cold Protocol.',
+    };
+  }
+
+  if (digits !== MISSION_CODES.QUARANTINE_JETTISON) {
+    saveMissionState(state.callerId, state);
+    return {
+      ok: false,
+      sfx: 'keypad-reject',
+      message: `Cold Protocol jettison code ${digits || 'EMPTY'} invalid. Directive 7 jettison requires 660.`,
+    };
+  }
+
+  state.aegisQuarantine = false;
+  state.researchPod = 'JETTISONED';
+  state.thrustersArmed = true;
+  state.powerBus = {
+    comms: 20,
+    lifeSupport: 25,
+    airlock: 10,
+    thrusters: 45,
+  };
+  state.stage = 'COLD_PROTOCOL';
+  state.endingType = 'COLD_PROTOCOL';
+  state.o2Pct = 64.0;
+  state.altitudeKm = 398.4;
+  state.hullIntegrityPct = 71;
+  saveMissionState(state.callerId, state);
+  return {
+    ok: true,
+    sfx: 'jettison-vent',
+    stageChanged: true,
+    newStage: state.stage,
+    endingType: 'COLD_PROTOCOL',
+    message:
+      'Directive 7 Cold Protocol executed! Research Module 9 explosive bolts fired—biological containment guaranteed and reduced station mass auto-stabilized at 398.4 km. Ending B: Cold Protocol unlocked.',
   };
 }
 
@@ -277,7 +378,7 @@ export function attemptStabilizerBurn(state, rawCode) {
   const digits = String(rawCode || '').replace(/\D/g, '');
   state.stats.toolCalls += 1;
 
-  if (state.stage === 'RESCUED') {
+  if (isMissionComplete(state)) {
     return {
       ok: true,
       alreadyDone: true,
@@ -304,6 +405,7 @@ export function attemptStabilizerBurn(state, rawCode) {
   }
 
   state.stage = 'RESCUED';
+  state.endingType = 'HEROIC_RESCUE';
   state.o2Pct = 88.5;
   state.altitudeKm = 402.8;
   state.hullIntegrityPct = 84;
@@ -313,15 +415,17 @@ export function attemptStabilizerBurn(state, rawCode) {
     sfx: 'thruster-ignition',
     stageChanged: true,
     newStage: state.stage,
-    message: 'RCS Stabilizer Burn complete! Delta-V +142 m/s achieved. Orbital altitude locked at 402.8 km. Dr. Mara Vance and Station 9 are SAFE!',
+    endingType: 'HEROIC_RESCUE',
+    message:
+      'RCS Stabilizer Burn complete! Delta-V +142 m/s achieved. Orbital altitude locked at 402.8 km. Dr. Mara Vance, Research Module 9, and Station 9 are SAFE!',
   };
 }
 
 export function processDtmfDigit(state, digit) {
   const d = String(digit || '').trim();
   state.stats.dtmfPresses += 1;
+  state.lastDtmfAt = Date.now();
 
-  // Star (*) immediately toggles live voice channel between Dr. Mara Vance and AEGIS-9
   if (d === '*') {
     state.dtmfBuffer = '';
     const next = state.activeChannel === 'MARA' ? 'AEGIS' : 'MARA';
@@ -332,12 +436,13 @@ export function processDtmfDigit(state, digit) {
       ...res,
       spokenPrompt:
         next === 'AEGIS'
-          ? 'AEGIS-9 mainframe online. State your Directive 7 authorization code or press 8-0-4 pound.'
+          ? state.stage === 'AEGIS_OVERRIDE'
+            ? 'AEGIS-9 mainframe online. Directive 7 flags bio-contamination risk in Research Module 9. Press 8 0 4 pound to override and save the lab, or 6 6 0 pound to jettison the pod.'
+            : 'AEGIS-9 mainframe online. Station telemetry active. State your command or press star to return to Crewmember Vance.'
           : 'Mara here—I have you back on private channel. What is our next move?',
     };
   }
 
-  // Zero (0) when buffer is empty immediately pushes the current stage schematic
   if (d === '0' && state.dtmfBuffer.length === 0) {
     const schematic = broadcastSchematic(state);
     return {
@@ -352,7 +457,6 @@ export function processDtmfDigit(state, digit) {
     };
   }
 
-  // Pound (#) submits the buffered code (ignore trailing # right after an auto-triggered code cleared the buffer)
   if (d === '#') {
     const code = state.dtmfBuffer;
     state.dtmfBuffer = '';
@@ -367,7 +471,6 @@ export function processDtmfDigit(state, digit) {
     state.dtmfBuffer = (state.dtmfBuffer + d).slice(-6);
     saveMissionState(state.callerId, state);
 
-    // Auto-trigger if caller typed the exact valid code for the current stage even without pressing #
     if (state.stage === 'BULKHEAD_BETA' && state.dtmfBuffer.endsWith(MISSION_CODES.BULKHEAD_BETA)) {
       state.dtmfBuffer = '';
       return evaluateSubmittedCode(state, MISSION_CODES.BULKHEAD_BETA);
@@ -375,6 +478,10 @@ export function processDtmfDigit(state, digit) {
     if (state.stage === 'AEGIS_OVERRIDE' && state.dtmfBuffer.endsWith(MISSION_CODES.REACTOR_REROUTE)) {
       state.dtmfBuffer = '';
       return evaluateSubmittedCode(state, MISSION_CODES.REACTOR_REROUTE);
+    }
+    if (state.stage === 'AEGIS_OVERRIDE' && state.dtmfBuffer.endsWith(MISSION_CODES.QUARANTINE_JETTISON)) {
+      state.dtmfBuffer = '';
+      return evaluateSubmittedCode(state, MISSION_CODES.QUARANTINE_JETTISON);
     }
     if (state.stage === 'ORBITAL_BURN' && state.dtmfBuffer.endsWith(MISSION_CODES.THRUSTER_BURN)) {
       state.dtmfBuffer = '';
@@ -403,6 +510,15 @@ function evaluateSubmittedCode(state, code) {
       ...res,
     };
   }
+  if (code === MISSION_CODES.QUARANTINE_JETTISON) {
+    const res = attemptQuarantineJettison(state, code);
+    return {
+      action: 'CODE_EVALUATED',
+      subsystem: 'QUARANTINE_JETTISON',
+      code,
+      ...res,
+    };
+  }
   if (code === MISSION_CODES.REACTOR_REROUTE || state.stage === 'AEGIS_OVERRIDE') {
     const res = attemptReactorReroute(state, code);
     return {
@@ -427,16 +543,21 @@ export function getMissionSummary(state) {
     callerName: state.callerName,
     callCount: state.callCount,
     stage: state.stage,
+    endingType: state.endingType || null,
     activeChannel: state.activeChannel,
     o2Pct: state.o2Pct,
     hullIntegrityPct: state.hullIntegrityPct,
     altitudeKm: state.altitudeKm,
     powerBus: state.powerBus,
     bulkheads: state.bulkheads,
+    researchPod: state.researchPod || 'CONTAINED',
     aegisQuarantine: state.aegisQuarantine,
     thrustersArmed: state.thrustersArmed,
     dtmfBuffer: state.dtmfBuffer,
     schematicsSent: state.schematicsSent,
+    debrief: state.debrief || null,
+    blackoutCallbackScheduledAt: state.blackoutCallbackScheduledAt || null,
+    avgTtftMs: getAverageTtftMs(state),
     stats: state.stats,
     updatedAt: state.updatedAt,
   };

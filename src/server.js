@@ -10,7 +10,7 @@ import { ensureAudioAssets } from './audioGenerator.js';
 import { config, isTwilioConfigured, resolvePublicHttpBase } from './config.js';
 import { dbReady, getRecentCallLogs, getRecentRescues, listRecentMissions } from './db.js';
 import { broadcastSchematic, getMissionSummary, getOrCreateMission, resetMission } from './missionEngine.js';
-import { attachConversationRelayHandler } from './relayHandler.js';
+import { attachConversationRelayHandler, scheduleOrbitalBlackoutCallback } from './relayHandler.js';
 import {
   buildConversationRelayTwiml,
   buildWelcomeGreeting,
@@ -37,7 +37,6 @@ export async function createServer() {
   eventBus.setMaxListeners(100);
   const activeSessions = new Map();
 
-  // Keep a small ring buffer of recent events for newly opened Mission Consoles
   const recentEvents = [];
   const sseEventTypes = [
     'call_connected',
@@ -46,10 +45,13 @@ export async function createServer() {
     'transcript',
     'relay_frame',
     'barge_in',
+    'echo_suppressed',
     'dtmf',
     'schematic',
     'tool_call',
     'rescue_logged',
+    'debrief_ready',
+    'blackout_scheduled',
     'system_log',
   ];
 
@@ -75,12 +77,18 @@ export async function createServer() {
   // Healthcheck
   app.get('/health', async () => ({
     status: 'ok',
+    version: config.version,
     service: 'SIGNAL-9: Dead Orbit',
     dbEngine,
     geminiEnabled: Boolean(config.geminiApiKey),
     geminiModel: config.geminiModel,
     twilioConfigured: isTwilioConfigured(),
     twilioPhoneNumber: config.twilioPhoneNumber || null,
+    interruptSensitivity: config.interruptSensitivity,
+    voices: {
+      MARA: config.voices.MARA.voice,
+      AEGIS: config.voices.AEGIS.voice,
+    },
     activeCalls: activeSessions.size,
     generatedAudioCount: generatedAudio.length,
   }));
@@ -140,7 +148,6 @@ export async function createServer() {
 
     sseClients.add(reply.raw);
 
-    // Send initial snapshot of recent events
     reply.raw.write(
       `event: init\ndata: ${JSON.stringify({
         activeCalls: Array.from(activeSessions.values()).map(({ callSid, callerId, source, startedAt }) => ({
@@ -163,6 +170,7 @@ export async function createServer() {
   app.get('/api/status', async (req) => {
     const publicHttpBase = resolvePublicHttpBase(req);
     return {
+      version: config.version,
       service: 'SIGNAL-9: Dead Orbit',
       publicHttpBase,
       twimlWebhookUrl: `${publicHttpBase}/twiml`,
@@ -171,6 +179,7 @@ export async function createServer() {
       twilioConfigured: isTwilioConfigured(),
       twilioPhoneNumber: config.twilioPhoneNumber || null,
       smsEnabled: config.twilioSmsEnabled,
+      interruptSensitivity: config.interruptSensitivity,
       requiresOutboundPasskey: Boolean(config.outboundTriggerPasskey),
       voices: config.voices,
       activeCalls: Array.from(activeSessions.values()).map(({ callSid, callerId, source, startedAt }) => ({
@@ -183,6 +192,7 @@ export async function createServer() {
         callerId: m.callerId,
         updatedAt: m.updatedAt,
         stage: m.state.stage,
+        endingType: m.state.endingType || null,
         callerName: m.state.callerName,
         callCount: m.state.callCount,
         o2Pct: m.state.o2Pct,
@@ -196,13 +206,13 @@ export async function createServer() {
     rescues: getRecentRescues(20),
   }));
 
-  // Get or reset mission for a specific caller ID
   app.get('/api/missions/:callerId', async (req) => {
     const callerId = decodeURIComponent(req.params.callerId);
+    const mode = req.query?.mode === 'callback' ? 'callback' : 'inbound';
     const state = getOrCreateMission(callerId);
     return {
       summary: getMissionSummary(state),
-      welcomeGreeting: buildWelcomeGreeting(callerId, 'inbound'),
+      welcomeGreeting: buildWelcomeGreeting(callerId, mode),
       history: state.history,
     };
   });
@@ -210,6 +220,11 @@ export async function createServer() {
   app.post('/api/missions/:callerId/reset', async (req) => {
     const callerId = decodeURIComponent(req.params.callerId);
     const fresh = resetMission(callerId);
+    for (const sess of activeSessions.values()) {
+      if (sess.callerId === callerId && typeof sess.resetState === 'function') {
+        sess.resetState(fresh);
+      }
+    }
     eventBus.emit('telemetry', {
       callSid: 'RESET',
       callerId,
@@ -233,9 +248,31 @@ export async function createServer() {
     return { ok: true, schematic };
   });
 
+  // Scheduled Orbital Blackout Callback trigger (works for both live Twilio phone callers and Browser Simulator)
+  app.post('/api/missions/:callerId/blackout-callback', async (req, reply) => {
+    const callerId = decodeURIComponent(req.params.callerId);
+    const { delaySeconds = 15, passkey } = req.body || {};
+    if (callerId.startsWith('+') && config.outboundTriggerPasskey && passkey !== config.outboundTriggerPasskey) {
+      return reply.code(401).send({ ok: false, error: 'Invalid outbound trigger passkey.' });
+    }
+    const state = getOrCreateMission(callerId);
+    const publicHttpBase = resolvePublicHttpBase(req);
+    const result = scheduleOrbitalBlackoutCallback({
+      callerId,
+      callerName: state.callerName,
+      source: callerId.startsWith('+') ? 'twilio' : 'browser-simulator',
+      delaySeconds,
+      publicHttpBase,
+      eventBus,
+      activeSessions,
+      state,
+    });
+    return result;
+  });
+
   // Judge Outbound Distress Call Trigger
   app.post('/api/outbound-call', async (req, reply) => {
-    const { phoneNumber, callerName, passkey } = req.body || {};
+    const { phoneNumber, callerName, passkey, mode = 'outbound' } = req.body || {};
     if (config.outboundTriggerPasskey && passkey !== config.outboundTriggerPasskey) {
       return reply.code(401).send({ ok: false, error: 'Invalid outbound trigger passkey.' });
     }
@@ -243,14 +280,14 @@ export async function createServer() {
       const publicHttpBase = resolvePublicHttpBase(req);
       const res = await triggerOutboundDistressCall({
         to: phoneNumber,
-        publicBaseUrl: publicHttpBase,
         publicHttpBase,
         callerName,
+        mode,
       });
       eventBus.emit('system_log', {
         level: 'info',
         callSid: res.callSid,
-        message: `Outbound distress call triggered to ${res.to}`,
+        message: `Outbound ${res.mode} call triggered to ${res.to}`,
         ts: new Date().toISOString(),
       });
       return { ok: true, ...res };
@@ -267,10 +304,11 @@ const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPat
 if (isMain) {
   const { app } = await createServer();
   await app.listen({ port: config.port, host: config.host });
-  console.log(`\n🛰️  SIGNAL-9: Dead Orbit running at http://localhost:${config.port}`);
+  console.log(`\n🛰️  SIGNAL-9: Dead Orbit v${config.version} running at http://localhost:${config.port}`);
   console.log(`   • Mission Console & Simulator : http://localhost:${config.port}/`);
   console.log(`   • Twilio TwiML Webhook        : http://localhost:${config.port}/twiml`);
   console.log(`   • ConversationRelay WebSocket : ws://localhost:${config.port}/ws/relay`);
+  console.log(`   • Voices (Chirp3-HD)          : MARA=${config.voices.MARA.voice} | AEGIS=${config.voices.AEGIS.voice}`);
   console.log(`   • Gemini Live AI              : ${config.geminiApiKey ? `ENABLED (${config.geminiModel})` : 'FALLBACK MODE (set GEMINI_API_KEY in .env)'}`);
   console.log(`   • Twilio Outbound / Phone     : ${isTwilioConfigured() ? config.twilioPhoneNumber : 'PENDING CREDENTIALS (Simulator Ready!)'}\n`);
 }

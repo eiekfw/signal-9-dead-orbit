@@ -10,6 +10,14 @@ const JSON_FALLBACK_PATH = path.join(DATA_DIR, 'signal9-store.json');
 let sqliteDb = null;
 let fallbackStore = null;
 
+function ensureColumn(db, table, colDef) {
+  try {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${colDef};`);
+  } catch {
+    // Column already exists
+  }
+}
+
 async function initBackend() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
   try {
@@ -42,16 +50,22 @@ async function initBackend() {
         barge_ins INTEGER DEFAULT 0,
         dtmf_presses INTEGER DEFAULT 0,
         channel_switches INTEGER DEFAULT 0,
+        ending_type TEXT DEFAULT 'HEROIC_RESCUE',
+        avg_ttft_ms INTEGER DEFAULT 0,
+        epilogue TEXT DEFAULT '',
         rescued_at TEXT NOT NULL
       );
     `);
+    ensureColumn(sqliteDb, 'rescues', "ending_type TEXT DEFAULT 'HEROIC_RESCUE'");
+    ensureColumn(sqliteDb, 'rescues', 'avg_ttft_ms INTEGER DEFAULT 0');
+    ensureColumn(sqliteDb, 'rescues', "epilogue TEXT DEFAULT ''");
     return 'sqlite';
   } catch {
     if (fs.existsSync(JSON_FALLBACK_PATH)) {
       try {
         fallbackStore = JSON.parse(fs.readFileSync(JSON_FALLBACK_PATH, 'utf8'));
       } catch {
-        fallbackStore = { missions: {}, call_logs: [] };
+        fallbackStore = { missions: {}, call_logs: [], rescues: [] };
       }
     } else {
       fallbackStore = { missions: {}, call_logs: [], rescues: [] };
@@ -198,14 +212,19 @@ export function recordRescue({
   bargeIns,
   dtmfPresses,
   channelSwitches,
+  endingType = 'HEROIC_RESCUE',
+  avgTtftMs = 0,
+  epilogue = '',
 }) {
   const now = new Date().toISOString();
   const safeCallsign = String(callsign || 'GROUND-CTRL').slice(0, 32);
+  const safeEnding = String(endingType || 'HEROIC_RESCUE').slice(0, 32);
+  const safeEpilogue = String(epilogue || '').slice(0, 500);
   if (sqliteDb) {
     sqliteDb
       .prepare(
-        `INSERT INTO rescues (caller_id, callsign, final_o2, final_altitude, barge_ins, dtmf_presses, channel_switches, rescued_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO rescues (caller_id, callsign, final_o2, final_altitude, barge_ins, dtmf_presses, channel_switches, ending_type, avg_ttft_ms, epilogue, rescued_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         callerId,
@@ -215,6 +234,9 @@ export function recordRescue({
         Number(bargeIns || 0),
         Number(dtmfPresses || 0),
         Number(channelSwitches || 0),
+        safeEnding,
+        Number(avgTtftMs || 0),
+        safeEpilogue,
         now
       );
     return;
@@ -230,6 +252,9 @@ export function recordRescue({
       barge_ins: Number(bargeIns || 0),
       dtmf_presses: Number(dtmfPresses || 0),
       channel_switches: Number(channelSwitches || 0),
+      ending_type: safeEnding,
+      avg_ttft_ms: Number(avgTtftMs || 0),
+      epilogue: safeEpilogue,
       rescued_at: now,
     });
     persistFallback();

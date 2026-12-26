@@ -1,6 +1,7 @@
 import 'dotenv/config';
 
 export const config = {
+  version: '2.0.0',
   port: Number(process.env.PORT || 3000),
   host: process.env.HOST || '0.0.0.0',
   publicBaseUrl: (process.env.PUBLIC_BASE_URL || '').replace(/\/+$/, ''),
@@ -14,18 +15,19 @@ export const config = {
   twilioValidateSignature: process.env.TWILIO_VALIDATE_SIGNATURE === 'true',
   twilioSmsEnabled: process.env.TWILIO_SMS_ENABLED === 'true',
   outboundTriggerPasskey: (process.env.OUTBOUND_TRIGGER_PASSKEY || '').trim(),
+  interruptSensitivity: process.env.INTERRUPT_SENSITIVITY || 'low',
 
   voices: {
     MARA: {
       code: 'en-US',
       ttsProvider: process.env.MARA_TTS_PROVIDER || 'Google',
-      voice: process.env.MARA_VOICE || 'en-US-Journey-F',
+      voice: process.env.MARA_VOICE || 'en-US-Chirp3-HD-Aoede',
       label: 'Dr. Mara Vance (Orbital Engineer)',
     },
     AEGIS: {
       code: 'en-GB',
       ttsProvider: process.env.AEGIS_TTS_PROVIDER || 'Google',
-      voice: process.env.AEGIS_VOICE || 'en-GB-Journey-D',
+      voice: process.env.AEGIS_VOICE || 'en-GB-Chirp3-HD-Charon',
       label: 'AEGIS-9 (Station Mainframe AI)',
     },
   },
