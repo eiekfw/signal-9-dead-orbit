@@ -1,6 +1,6 @@
 {
   "name": "signal-9-dead-orbit",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "SIGNAL-9: Dead Orbit — Real-time voice-first orbital survival NPC powered by Twilio ConversationRelay and Google Gemini",
   "type": "module",
   "main": "src/server.js",

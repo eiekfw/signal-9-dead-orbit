@@ -15,3 +15,5 @@ services:
         value: "false"
       - key: TWILIO_SMS_ENABLED
         value: "false"
+      - key: INTERRUPT_SENSITIVITY
+        value: "low"

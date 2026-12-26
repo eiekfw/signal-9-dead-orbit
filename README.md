@@ -1,10 +1,10 @@
-# SIGNAL-9: Dead Orbit
+# SIGNAL-9: Dead Orbit (v2.0)
 
 [![CI](https://github.com/eiekfw/signal-9-dead-orbit/actions/workflows/ci.yml/badge.svg)](https://github.com/eiekfw/signal-9-dead-orbit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8.svg)](./LICENSE)
 [![Live Demo](https://img.shields.io/badge/Live%20HUD-signal--9--dead--orbit.onrender.com-22c55e)](https://signal-9-dead-orbit.onrender.com)
 
-**A real-time, voice-first interactive orbital survival NPC built on Twilio ConversationRelay & Google Gemini 3.5 Flash-Lite.**
+**A real-time, voice-first interactive orbital survival NPC with branching moral endings, live dual-voice switching, echo-resistant barge-in, and scheduled solar blackout callbacks — built on Twilio ConversationRelay & Google Gemini 3.5 Flash-Lite.**
 
 > *Built for the [Twilio Voice AI Hackathon](https://twilio.devpost.com/) — Track 2: The Voice-First NPC.*
 >
@@ -13,41 +13,49 @@
 
 ![SIGNAL-9: Dead Orbit Cover](./docs/cover.png)
 
-When you dial **SIGNAL-9** (or trigger a live distress call to your phone from the Mission Console), your phone becomes an orbital rescue comms terminal linked to **Dr. Mara Vance**, a stranded systems engineer aboard decaying **Orbital Station 9**. Oxygen is falling, Bulkhead Beta is magnetically jammed, and the ship's cold mainframe AI (**AEGIS-9**) has locked auxiliary reactor power under Quarantine Directive 7.
+When you dial **SIGNAL-9** (or trigger a live distress call to your phone from the Mission Console), your telephone becomes an emergency ground-control radio linked to **Dr. Mara Vance** (`en-US-Chirp3-HD-Aoede`) aboard decaying **Orbital Station 9**. Oxygen is falling, Bulkhead Beta is magnetically jammed, and the ship's cold mainframe AI (**AEGIS-9**, `en-GB-Chirp3-HD-Charon`) has locked auxiliary reactor power under **Quarantine Directive 7** over a mutated biological specimen inside Research Module 9.
 
-You don't just talk—you **interrupt Mara mid-sentence** (true ConversationRelay barge-in with LLM context pruning), **punch real override codes directly on your phone keypad** (`4729#`, `804#`, `911#` via live `dtmf` frames), **toggle live voices mid-call** between Dr. Mara Vance (`en-US`) and AEGIS-9 (`en-GB`) by pressing `*`, hear **procedural spacecraft audio cues** (`play` frames), and watch your caller-persisted station telemetry update live on the Mission Control HUD.
+You don't just chat—you **interrupt Mara mid-sentence** (echo-resistant ConversationRelay barge-in with LLM context pruning), **punch real override codes directly on your phone keypad** (`4729#`, `*`, `804#`, `660#`, `911#`), **toggle live Google Chirp3-HD voices mid-call** between Dr. Mara Vance (`en-US`) and AEGIS-9 (`en-GB`), decide between **two distinct endings** (**Ending A: Heroic Rescue** with automatic `AEGIS → Mara` voice handoff vs **Ending B: Cold Protocol** pod jettison), trigger **15-second Orbital Blackout Callbacks**, and receive a personalized Gemini-authored **Black Box Mission Debrief**.
+
+![SIGNAL-9: Dead Orbit v2.0 Live HUD](./docs/hud-live-demo.png)
 
 ---
 
 ## Architecture
 
-![SIGNAL-9: Dead Orbit Architecture](./docs/architecture.svg)
+![SIGNAL-9: Dead Orbit Architecture](./docs/architecture.png)
 
 ```mermaid
 flowchart LR
     Caller["Real Phone / Judge<br/>(Voice + DTMF Keypad)"] <-->|"PSTN Voice + DTMF"| Twilio["Twilio Programmable Voice<br/>& ConversationRelay"]
-    Twilio -->|"POST /twiml"| Server["SIGNAL-9 Fastify Server<br/>(Node.js + WebSocket)"]
+    Twilio -->|"POST /twiml<br/>(Chirp3-HD Dual Profiles)"| Server["SIGNAL-9 Fastify Server<br/>(Node.js + WebSocket)"]
     Twilio <-->|"WSS /ws/relay<br/>setup, prompt, interrupt, dtmf<br/>text, play, language, end"| Server
-    Server <-->|"Streaming + Tool Calling<br/>+ AbortController Barge-In"| Gemini["Google Gemini 3.5 Flash-Lite<br/>(@google/genai)"]
-    Server <-->|"Caller Memory & Physics"| DB[("SQLite<br/>(node:sqlite)")]
-    Server -->|"SSE Live Telemetry &<br/>Raw Relay Frame Inspector"| HUD["Orbital Mission Control HUD<br/>& Browser Simulator"]
-    HUD -.->|"POST /api/outbound-call"| Twilio
+    Server <-->|"Streaming + 9 Tools<br/>+ AbortController Barge-In"| Gemini["Google Gemini 3.5 Flash-Lite<br/>(@google/genai)"]
+    Server <-->|"Caller Memory, Endings & Debriefs"| DB[("SQLite<br/>(node:sqlite)")]
+    Server -->|"SSE Live Oscilloscope, Cutaway SVG<br/>& Auto-Follow Frame Inspector"| HUD["Orbital Mission Control HUD<br/>& Browser Simulator"]
+    HUD -.->|"POST /api/outbound-call &<br/>15s Blackout Callback"| Twilio
 ```
 
 ---
 
-## Deep Twilio ConversationRelay Implementation
+## Deep Twilio ConversationRelay Implementation (v2.0)
 
-| Twilio Primitive | How SIGNAL-9 Uses It |
+| Twilio Primitive | How SIGNAL-9 v2.0 Uses It |
 | :--- | :--- |
-| **`<ConversationRelay>` + `<Language>`** | Defines dual TTS voice profiles (`en-US` Google Journey Female for **Dr. Mara Vance**, `en-GB` Google Journey Male for **AEGIS-9**) with Deepgram `nova-2-general` STT and `dtmfDetection="true"`. |
-| **Streaming `text` tokens** | Streams Gemini 3.5 Flash-Lite sentence chunks directly into `{ type: "text", token, last }` frames for sub-second time-to-first-speech. |
-| **True Barge-In (`interrupt`)** | Immediately aborts the active Gemini stream via `AbortController` and prunes the interrupted assistant turn to `utteranceUntilInterrupt` in conversation memory. |
-| **Physical Phone Keypad (`dtmf`)** | Turns the caller's phone dialpad into an orbital control panel: `*` switches live voices, `0` broadcasts schematics, `4729#` unlocks Bulkhead Beta, `804#` overrides AEGIS-9, `911#` fires RCS thrusters. |
-| **Dynamic Voice Switching (`language`)** | Sends `{ type: "language", ttsLanguage: "en-GB", transcriptionLanguage: "en-US" }` mid-call to patch seamlessly between Mara and AEGIS-9 without dropping the call. |
-| **In-Call Audio Cues (`play`)** | Sends `{ type: "play", source: "https://.../audio/<sfx>.wav" }` using original synthesized PCM WAV spacecraft alarms, pneumatic airlock releases, reactor surges, and thruster ignition roars. |
-| **Outbound Distress Call Trigger** | Judges can enter their own E.164 phone number on the Mission Console to receive an immediate live distress call via Twilio Programmable Voice REST API. |
-| **Caller Persistence** | Every caller's phone number (`from`) maps to a persistent SQLite mission record—hang up and call back, and Mara remembers your callsign and exact crisis progress. |
+| **`<ConversationRelay>` + `<Language>`** | Configures dual Google **Chirp3-HD** neural voices (`en-US-Chirp3-HD-Aoede` for **Dr. Mara Vance**, `en-GB-Chirp3-HD-Charon` for **AEGIS-9**), Deepgram `nova-2-general` STT, `dtmfDetection="true"`, and `interruptSensitivity="low"`. |
+| **Streaming `text` tokens** | Streams Gemini 3.5 Flash-Lite sentence chunks directly into `{ type: "text", token, last }` frames for sub-second time-to-first-speech, tracking live TTFT latency for the post-call debrief. |
+| **Echo-Resistant Barge-In (`interrupt`)** | Immediately aborts active Gemini generation via `AbortController` and prunes unspoken assistant turns to `utteranceUntilInterrupt`—while server-side **Echo Guard** suppresses accidental post-DTMF (`<800ms`) and speakerphone micro-echoes. |
+| **Branching Physical Keypad (`dtmf`)** | Turns the caller's phone keypad into a spacecraft console: `4729#` unlocks Bulkhead Beta, `*` toggles Mara ↔ AEGIS-9, **`804#`** overrides Directive 7 to save Research Module 9 (→ `911#` **Ending A: Heroic Rescue**), **`660#`** executes **Ending B: Cold Protocol** pod jettison, and `0` broadcasts schematics. |
+| **Dynamic Voice Switching + Auto-Handoff (`language`)** | Emits `{ type: "language", ttsLanguage: "en-GB" / "en-US" }` mid-call without dropping audio. Firing `911#` while on AEGIS automatically plays AEGIS's clinical confirmation, triggers `mara-comms.wav`, switches back to `en-US`, and lets Dr. Mara Vance deliver the emotional rescue speech. |
+| **Procedural In-Call Audio Cues (`play`)** | Streams 10 zero-dependency synthesized 16-bit PCM WAV spacecraft SFX (`alarm`, `airlock-unlock`, `power-surge`, `aegis-chime`, `mara-comms`, `thruster-ignition`, `jettison-vent`, `keypad-beep`, `keypad-reject`, `radio-static`). |
+| **Outbound Distress & 15s Blackout Callback** | Judges can trigger an instant outbound call from the HUD, or test **Orbital Blackout Callback** (`schedule_blackout_callback` tool or HUD button) where Station 9 hangs up during a solar flare and dials back 15 seconds later resuming persisted SQLite state. |
+
+---
+
+## Project Documentation
+
+- [Project Proposal & Ideation Matrix](./docs/01_project_proposal.md)
+- [Design System, Architecture & 4-Viewport QA Report](./docs/02_design_and_development.md)
 
 ---
 
@@ -59,23 +67,16 @@ npm install
 
 # 2. Copy environment template
 cp .env.example .env
-# Optional: Add GEMINI_API_KEY (from https://aistudio.google.com/apikey)
+# Optional: Add GEMINI_API_KEY (https://aistudio.google.com/apikey)
 # Optional: Add TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_PHONE_NUMBER
 
-# 3. Start SIGNAL-9 server
+# 3. Start SIGNAL-9 v2.0 server
 npm start
 ```
 
 Open **http://localhost:3000** in your browser:
-- Click **CONNECT COMMS LINK** to run an interactive voice + DTMF call directly over `/ws/relay` using the **exact same Twilio ConversationRelay JSON protocol** (complete with live WebSocket Frame Inspector!).
-- Even without a `GEMINI_API_KEY`, SIGNAL-9 includes a deterministic voice-orchestrator fallback so every tool call, DTMF override, channel switch, and barge-in works immediately.
-
-### Connect to a Live Twilio Phone Number
-
-1. Deploy this repository (e.g., to Render via `render.yaml`, Fly.io via `Dockerfile`, or expose locally with `cloudflared` / `ngrok`).
-2. Set `PUBLIC_BASE_URL`, `GEMINI_API_KEY`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_PHONE_NUMBER` in your environment.
-3. In **Twilio Console → Phone Numbers → Active Numbers → [Your Number] → Voice Configuration**, set **A call comes in** to Webhook `https://<your-domain>/twiml` (`HTTP POST`).
-4. Dial your Twilio phone number and rescue Station 9!
+- Click **Connect Comms Link** to run an interactive voice + DTMF call directly over `/ws/relay` using the **exact same Twilio ConversationRelay JSON protocol** with live WebSocket Frame Inspector and animated Station 9 Cutaway SVG.
+- Even without a `GEMINI_API_KEY`, SIGNAL-9 includes a deterministic voice-orchestrator fallback so every tool call, branching ending, channel switch, and barge-in works immediately.
 
 ---
 
@@ -85,7 +86,7 @@ Open **http://localhost:3000** in your browser:
 npm test
 ```
 
-Runs unit and full end-to-end WebSocket protocol tests covering procedural WAV synthesis, TwiML `<ConversationRelay>` generation, DTMF 3-stage rescue progression, barge-in context pruning, and live `/ws/relay` frame exchange.
+Runs unit and full end-to-end WebSocket protocol tests covering all 10 procedural WAV assets, Chirp3-HD `<ConversationRelay>` TwiML, both branching endings (`HEROIC_RESCUE` and `COLD_PROTOCOL`), automatic `AEGIS → Mara` climax handoff, post-DTMF Echo Guard filtering, Black Box debrief persistence, and Blackout Callback scheduling.
 
 ---
 
