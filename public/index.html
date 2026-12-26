@@ -44,6 +44,10 @@
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 010 7.07"/><path d="M19.07 4.93a10 10 0 010 14.14"/></svg>
         <span id="audioBtnLabel">Audio On</span>
       </button>
+      <button type="button" class="btn btn-ghost" id="btnBlackoutCallback" title="Simulate a 15-second solar flare blackout and auto-callback">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Blackout Callback</span>
+      </button>
       <button type="button" class="btn btn-ghost" id="btnOpenGuide">
         <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>
         <span>Judge Guide &amp; TwiML</span>
@@ -51,6 +55,12 @@
       <button type="button" class="btn btn-danger-subtle" id="btnResetMission">Reset Mission</button>
     </div>
   </header>
+
+  <!-- SOLAR BLACKOUT COUNTDOWN BANNER -->
+  <div class="blackout-banner hidden" id="blackoutBanner" role="status" aria-live="polite">
+    <span class="blackout-dot" aria-hidden="true"></span>
+    <span id="blackoutBannerText">SOLAR FLARE RADIO BLACKOUT · Station 9 callback scheduled in 15s...</span>
+  </div>
 
   <!-- ASYMMETRIC FLIGHT-DECK WORKSPACE -->
   <main class="flight-deck">
@@ -65,7 +75,7 @@
           </div>
           <div class="persona-heading">
             <h2 id="personaTitle">Dr. Mara Vance</h2>
-            <p id="personaRole">Systems Engineer · Research Module 9 · en-US</p>
+            <p id="personaRole">Systems Engineer · Research Module 9 · en-US Chirp3-HD</p>
           </div>
         </div>
 
@@ -80,14 +90,22 @@
         </div>
       </div>
 
-      <!-- RESCUE VICTORY BANNER -->
-      <div class="rescue-banner hidden" id="rescueBanner" role="status">
-        <div class="rescue-banner-main">
-          <svg class="ico ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg>
-          <div>
-            <strong>Orbit Stabilized — Station 9 Rescued at 402.8 km</strong>
-            <span id="rescueBannerStats">O₂ 88.5% · Logged to Hall of Rescuers</span>
+      <!-- POST-CALL BLACK BOX MISSION DEBRIEF CARD -->
+      <div class="debrief-card hidden" id="debriefCard" role="status">
+        <div class="debrief-top">
+          <div class="debrief-heading">
+            <span class="debrief-badge" id="debriefBadge">HEROIC RESCUE</span>
+            <strong id="debriefTitle">Orbit Stabilized — Station 9 Rescued at 402.8 km</strong>
           </div>
+          <button type="button" class="btn btn-xs btn-ghost" id="btnReplayBranch">Replay Other Ending</button>
+        </div>
+        <p class="debrief-epilogue" id="debriefEpilogue">Compiling Black Box flight recorder debrief...</p>
+        <div class="debrief-metrics" id="debriefMetrics">
+          <span>O₂ <strong id="debriefO2">88.5%</strong></span>
+          <span>Orbit <strong id="debriefAlt">402.8 km</strong></span>
+          <span>Avg TTFT <strong id="debriefTtft">—</strong></span>
+          <span>DTMF <strong id="debriefDtmf">0</strong></span>
+          <span>Barge-ins <strong id="debriefBarge">0</strong></span>
         </div>
       </div>
 
@@ -97,6 +115,7 @@
           <h3>Flight Recorder Transcript</h3>
           <div class="telemetry-counters" aria-label="Session telemetry counters">
             <span>Barge-ins <strong id="statBargeIns">0</strong></span>
+            <span>Echo Guard <strong id="statEchoGuard">0</strong></span>
             <span>DTMF <strong id="statDtmf">0</strong></span>
             <span>Switches <strong id="statSwitches">0</strong></span>
             <span>Tools <strong id="statTools">0</strong></span>
@@ -142,8 +161,9 @@
           <div class="keypad-reference">
             <div class="ref-row"><code>4729#</code><span>Unlock Bulkhead Beta</span></div>
             <div class="ref-row"><code>*</code><span>Switch Mara &harr; AEGIS-9</span></div>
-            <div class="ref-row"><code>804#</code><span>Override AEGIS Reactor</span></div>
-            <div class="ref-row"><code>911#</code><span>Fire Orbital Stabilizers</span></div>
+            <div class="ref-row"><code>804#</code><span>Override Directive 7 (Save Lab)</span></div>
+            <div class="ref-row"><code>660#</code><span>Cold Protocol (Jettison Lab)</span></div>
+            <div class="ref-row"><code>911#</code><span>Fire Stabilizers (Ending A)</span></div>
             <div class="ref-row"><code>0</code><span>Re-send Sector Schematic</span></div>
           </div>
         </div>
@@ -172,7 +192,7 @@
       </div>
     </section>
 
-    <!-- RIGHT INSTRUMENTATION DECK: ORBITAL SCOPE + SUBSYSTEMS + TABBED ENGINEERING BAY -->
+    <!-- RIGHT INSTRUMENTATION DECK: ORBITAL SCOPE + STATION 9 CUTAWAY + TABBED ENGINEERING BAY -->
     <aside class="deck-instruments" aria-label="Orbital telemetry and engineering bay">
       <!-- INSTRUMENT 1: ORBITAL DECAY RADAR & VITAL GAUGES -->
       <section class="instrument-bay">
@@ -182,39 +202,35 @@
         </div>
 
         <div class="scope-layout">
-          <svg class="radar-svg" viewBox="0 0 280 156" aria-label="Orbital Decay Radar">
+          <svg class="radar-svg" viewBox="0 0 280 144" aria-label="Orbital Decay Radar">
             <defs>
-              <radialGradient id="earthAtmo" cx="50%" cy="108%" r="82%">
+              <radialGradient id="earthAtmo" cx="50%" cy="110%" r="82%">
                 <stop offset="0%" stop-color="#2ce5d0" stop-opacity="0.28" />
                 <stop offset="48%" stop-color="#0ea5e9" stop-opacity="0.12" />
                 <stop offset="100%" stop-color="#07090d" stop-opacity="0" />
               </radialGradient>
             </defs>
-            <rect width="280" height="156" fill="#080b11" rx="4" />
-            <!-- Graticule -->
+            <rect width="280" height="144" fill="#080b11" rx="4" />
             <g stroke="#182232" stroke-width="0.75">
-              <line x1="0" y1="39" x2="280" y2="39" />
-              <line x1="0" y1="78" x2="280" y2="78" />
-              <line x1="0" y1="117" x2="280" y2="117" />
-              <line x1="70" y1="0" x2="70" y2="156" />
-              <line x1="140" y1="0" x2="140" y2="156" />
-              <line x1="210" y1="0" x2="210" y2="156" />
+              <line x1="0" y1="36" x2="280" y2="36" />
+              <line x1="0" y1="72" x2="280" y2="72" />
+              <line x1="0" y1="108" x2="280" y2="108" />
+              <line x1="70" y1="0" x2="70" y2="144" />
+              <line x1="140" y1="0" x2="140" y2="144" />
+              <line x1="210" y1="0" x2="210" y2="144" />
             </g>
-            <!-- Earth Horizon & Orbital Shells -->
-            <circle cx="140" cy="196" r="118" fill="url(#earthAtmo)" stroke="#24374f" stroke-width="1.2" />
-            <circle cx="140" cy="196" r="144" fill="none" stroke="#1e3c4c" stroke-dasharray="3 4" stroke-width="1" />
-            <circle cx="140" cy="196" r="168" fill="none" stroke="#194a48" stroke-dasharray="2 6" stroke-width="1" />
-            <!-- Safe orbit marker -->
-            <text x="10" y="16" fill="#64748b" font-size="8.5" font-family="IBM Plex Mono, monospace">LEO INCL 51.6° · PERIGEE TRACK</text>
-            <text x="218" y="16" fill="#34d399" font-size="8.5" font-family="IBM Plex Mono, monospace">SAFE 400K</text>
-            <!-- Station 9 live marker -->
-            <g id="satelliteMarker" transform="translate(140, 62)">
+            <circle cx="140" cy="184" r="112" fill="url(#earthAtmo)" stroke="#24374f" stroke-width="1.2" />
+            <circle cx="140" cy="184" r="138" fill="none" stroke="#1e3c4c" stroke-dasharray="3 4" stroke-width="1" />
+            <circle cx="140" cy="184" r="160" fill="none" stroke="#194a48" stroke-dasharray="2 6" stroke-width="1" />
+            <text x="10" y="15" fill="#64748b" font-size="8.2" font-family="IBM Plex Mono, monospace">LEO INCL 51.6° · PERIGEE TRACK</text>
+            <text x="218" y="15" fill="#34d399" font-size="8.2" font-family="IBM Plex Mono, monospace">SAFE 400K</text>
+            <g id="satelliteMarker" transform="translate(140, 60)">
               <circle r="13" fill="#ff4747" opacity="0.2" class="pulse-ring" id="satRing" />
               <circle r="4.5" fill="#f1f5f9" id="satDot" />
               <line x1="8" y1="0" x2="22" y2="0" stroke="#8a99b0" stroke-width="1" />
-              <text x="26" y="3" fill="#f1f5f9" font-size="9" font-weight="600" font-family="IBM Plex Mono, monospace">STN-9</text>
+              <text x="26" y="3" fill="#f1f5f9" font-size="8.8" font-weight="600" font-family="IBM Plex Mono, monospace">STN-9</text>
             </g>
-            <text x="10" y="146" fill="#2ce5d0" font-size="9.5" font-family="IBM Plex Mono, monospace" id="radarAltText">ALT 176.4 KM</text>
+            <text x="10" y="135" fill="#2ce5d0" font-size="9.2" font-family="IBM Plex Mono, monospace" id="radarAltText">ALT 176.4 KM</text>
           </svg>
 
           <div class="vital-stack">
@@ -236,11 +252,71 @@
         </div>
       </section>
 
-      <!-- INSTRUMENT 2: SUBSYSTEMS & MISSION CHECKLIST -->
+      <!-- INSTRUMENT 2: INTERACTIVE STATION 9 CUTAWAY SVG + SUBSYSTEMS -->
       <section class="instrument-bay">
         <div class="section-bar">
-          <h3>Station Subsystems</h3>
-          <span class="mono-dim">Bus Allocation</span>
+          <h3>Station 9 Cutaway &amp; Subsystems</h3>
+          <span class="mono-dim" id="cutawayStatusLabel">Beta Fault · Lab Contained</span>
+        </div>
+
+        <!-- LIVE ANIMATED SPACECRAFT FLOORPLAN CUTAWAY -->
+        <div class="cutaway-wrap">
+          <svg class="cutaway-svg" id="stationCutawaySvg" viewBox="0 0 360 118" aria-label="Interactive Station 9 structural cutaway">
+            <rect width="360" height="118" fill="#080b11" rx="4" />
+            <!-- Solar Array Wings -->
+            <g stroke="#1e344b" stroke-width="1" fill="#0d1724">
+              <rect x="116" y="6" width="44" height="14" rx="2" />
+              <rect x="116" y="98" width="44" height="14" rx="2" />
+              <line x1="138" y1="20" x2="138" y2="33" stroke="#32445e" />
+              <line x1="138" y1="85" x2="138" y2="98" stroke="#32445e" />
+            </g>
+
+            <!-- Power Conduit Line (Reactor -> Thrusters) -->
+            <line id="svgReactorConduit" x1="210" y1="59" x2="294" y2="59" stroke="#f5a623" stroke-width="2.5" stroke-dasharray="4 4" class="conduit-locked" />
+
+            <!-- Module 1: Command Alpha -->
+            <g id="svgModAlpha">
+              <rect x="14" y="37" width="62" height="44" rx="5" fill="#101b27" stroke="#34d399" stroke-width="1.3" />
+              <text x="45" y="55" text-anchor="middle" fill="#6ee7b7" font-size="8" font-weight="600" font-family="IBM Plex Mono, monospace">ALPHA</text>
+              <text x="45" y="68" text-anchor="middle" fill="#8a99b0" font-size="6.8" font-family="IBM Plex Mono, monospace">MARA</text>
+            </g>
+
+            <!-- Bulkhead Beta Door (animated seal) -->
+            <g id="svgBulkheadBeta" class="svg-bulkhead-locked">
+              <rect x="76" y="45" width="22" height="28" fill="#141d2b" stroke="#32445e" stroke-width="1" />
+              <rect id="svgBetaGate" x="84" y="46" width="6" height="26" rx="1" fill="#ff4747" />
+              <text x="87" y="88" text-anchor="middle" fill="#fca5a5" font-size="6.8" font-family="IBM Plex Mono, monospace" id="svgBetaLabel">BETA</text>
+            </g>
+
+            <!-- Module 2: Aux Reactor & AEGIS Core -->
+            <g id="svgModReactor">
+              <rect x="98" y="33" width="112" height="52" rx="5" fill="#121823" stroke="#f5a623" stroke-width="1.3" id="svgReactorBox" />
+              <circle cx="154" cy="59" r="13" fill="rgba(245,166,35,0.14)" stroke="#f5a623" stroke-width="1.4" id="svgReactorCore" />
+              <text x="154" y="44" text-anchor="middle" fill="#fcd34d" font-size="7.5" font-weight="600" font-family="IBM Plex Mono, monospace" id="svgReactorTitle">AUX REACTOR</text>
+              <text x="154" y="62" text-anchor="middle" fill="#f1f5f9" font-size="7" font-weight="600" font-family="IBM Plex Mono, monospace" id="svgReactorState">DIR-7</text>
+              <text x="154" y="79" text-anchor="middle" fill="#8a99b0" font-size="6.5" font-family="IBM Plex Mono, monospace">AEGIS-9 CORE</text>
+            </g>
+
+            <!-- Module 3: Research Module 9 (Bio-Lab — detaches on 660# Cold Protocol!) -->
+            <g id="svgResearchPod" class="svg-pod-attached">
+              <line id="svgPodClamp" x1="234" y1="33" x2="234" y2="48" stroke="#f5a623" stroke-width="2" />
+              <rect x="218" y="8" width="64" height="26" rx="4" fill="#161b26" stroke="#f5a623" stroke-width="1.2" id="svgPodBox" />
+              <text x="250" y="19" text-anchor="middle" fill="#fcd34d" font-size="6.9" font-weight="600" font-family="IBM Plex Mono, monospace">LAB MOD-9</text>
+              <text x="250" y="29" text-anchor="middle" fill="#b7c4d6" font-size="6.2" font-family="IBM Plex Mono, monospace" id="svgPodText">SPECIMEN 9B</text>
+            </g>
+
+            <!-- Module 4: RCS Thruster Aft Section -->
+            <g id="svgModThrusters">
+              <polygon points="292,40 318,46 318,72 292,78" fill="#131c29" stroke="#475569" stroke-width="1.3" id="svgThrusterHull" />
+              <text x="303" y="61" text-anchor="middle" fill="#b7c4d6" font-size="6.8" font-weight="600" font-family="IBM Plex Mono, monospace">RCS</text>
+              <!-- Animated Thruster Plumes (visible on 911# Burn!) -->
+              <g id="svgThrusterPlumes" class="plumes-off">
+                <polygon points="319,48 352,41 344,53" fill="#2ce5d0" opacity="0.88" />
+                <polygon points="319,59 358,59 342,64" fill="#f5a623" opacity="0.92" />
+                <polygon points="319,70 352,77 344,65" fill="#2ce5d0" opacity="0.88" />
+              </g>
+            </g>
+          </svg>
         </div>
 
         <div class="bus-grid">
@@ -251,20 +327,20 @@
         </div>
 
         <div class="bulkhead-row">
-          <span class="state-chip ok">Alpha: Sealed</span>
           <span class="state-chip danger" id="bhBeta">Beta: Locked Fault</span>
           <span class="state-chip warn" id="aegisLockPill">AEGIS: Directive 7</span>
+          <span class="state-chip warn" id="podStatusPill">Lab 9: Contained</span>
         </div>
 
         <ol class="mission-steps" id="missionSteps">
           <li data-stage="BULKHEAD_BETA" class="active"><span>Unlock Bulkhead Beta</span><code>4729#</code></li>
-          <li data-stage="AEGIS_OVERRIDE"><span>Patch AEGIS &amp; Override Reactor</span><code>* · 804#</code></li>
+          <li data-stage="AEGIS_OVERRIDE"><span>Patch AEGIS · Override or Jettison</span><code>* · 804# / 660#</code></li>
           <li data-stage="ORBITAL_BURN"><span>Fire RCS Orbital Stabilizers</span><code>911#</code></li>
-          <li data-stage="RESCUED"><span>Orbit Locked at 402 km</span><code>SAFE</code></li>
+          <li data-stage="COMPLETE"><span>Mission Resolution &amp; Debrief</span><code>A / B</code></li>
         </ol>
       </section>
 
-      <!-- INSTRUMENT 3: TABBED ENGINEERING BAY (SCHEMATIC / REAL PHONE / WS FRAMES) -->
+      <!-- INSTRUMENT 3: TABBED ENGINEERING BAY (AUTO-FOLLOWS LIVE TWILIO CALLS!) -->
       <section class="instrument-bay bay-tabs-shell">
         <div class="bay-tabs" role="tablist" aria-label="Engineering bay panels">
           <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="schematic">
@@ -292,7 +368,7 @@ Connect link or press [0] on the DTMF pad to request live telemetry.</pre>
         <div class="tab-panel" id="tab-phone" role="tabpanel">
           <form class="outbound-form" id="outboundForm">
             <p class="form-note">
-              Enter any E.164 phone number to receive a live <strong>Twilio ConversationRelay</strong> distress call directly from Dr. Mara Vance.
+              Enter any E.164 phone number to receive a live <strong>Twilio ConversationRelay</strong> distress call from Dr. Mara Vance. Bay auto-switches to <em>Relay Frames</em> on answer to keep your number private.
             </p>
             <div class="field-stack">
               <label for="outboundPhone">Phone Number (E.164)</label>
@@ -330,8 +406,8 @@ Connect link or press [0] on the DTMF pad to request live telemetry.</pre>
     <div class="modal-card">
       <div class="modal-header">
         <div>
-          <h2 id="guideModalTitle">Twilio ConversationRelay Architecture &amp; Judge Guide</h2>
-          <p class="modal-sub">Live TwiML inspection, 60-second test script, and persistent Hall of Rescuers</p>
+          <h2 id="guideModalTitle">Twilio ConversationRelay Architecture &amp; Judge Guide (v2.0)</h2>
+          <p class="modal-sub">Live Chirp3-HD TwiML inspection, branching endings, blackout callback, and Hall of Rescuers</p>
         </div>
         <button type="button" class="btn btn-ghost" id="btnCloseGuide">Close</button>
       </div>
@@ -341,20 +417,20 @@ Connect link or press [0] on the DTMF pad to request live telemetry.</pre>
           <h3>60-Second Judge Walkthrough</h3>
           <ol class="guide-list">
             <li><strong>Start a Live Call</strong>: Dial the Twilio hotline, use the <em>Real Phone</em> tab for an outbound call, or click <strong>Connect Comms Link</strong> to run the exact <code>/ws/relay</code> protocol in-browser.</li>
-            <li><strong>Test Barge-In Interruption</strong>: Speak over Dr. Mara Vance (or press <strong>Barge-In Cut</strong>). Watch the <code>interrupt</code> frame prune unspoken LLM context in real time.</li>
-            <li><strong>Use the Phone Keypad (DTMF)</strong>:
+            <li><strong>Test Echo-Resistant Barge-In</strong>: Speak over Dr. Mara Vance (or press <strong>Barge-In Cut</strong>). Real interruptions prune unspoken LLM context; accidental post-DTMF speakerphone clicks are filtered by Echo Guard.</li>
+            <li><strong>Branching Keypad (DTMF) Story</strong>:
               <ul>
-                <li><code>4729#</code> — Unlock Bulkhead Beta (plays synthesized airlock WAV via <code>play</code>).</li>
-                <li><code>*</code> — Switch live TTS voice mid-call to <strong>AEGIS-9 (en-GB)</strong> via <code>language</code> frame.</li>
-                <li><code>804#</code> — Override Directive 7 &amp; arm RCS thrusters.</li>
-                <li><code>911#</code> — Fire orbital stabilizer burn &amp; rescue Station 9.</li>
+                <li><code>4729#</code> — Unlock Bulkhead Beta (plays synthesized airlock WAV + animates station cutaway).</li>
+                <li><code>*</code> — Switch live Google Chirp3-HD TTS voice mid-call to <strong>AEGIS-9 (en-GB)</strong> via <code>language</code> frame.</li>
+                <li><code>804#</code> — Override Directive 7 &amp; preserve Research Module 9 &rarr; <code>911#</code> triggers <strong>Ending A: Heroic Rescue</strong> with automatic <strong>AEGIS &rarr; Mara</strong> voice handoff!</li>
+                <li><code>660#</code> — Enforce Directive 7 &amp; jettison Research Module 9 &rarr; triggers <strong>Ending B: Cold Protocol</strong>!</li>
               </ul>
             </li>
-            <li><strong>Verify Callback Memory</strong>: Hang up mid-mission and call back—SQLite persists your callsign and exact crisis stage by caller phone number.</li>
+            <li><strong>Orbital Blackout Callback</strong>: Click <strong>Blackout Callback</strong> (or ask Mara to call you back after a solar flare)—Station 9 hangs up cleanly and dials you back in 15 seconds resuming SQLite state!</li>
           </ol>
 
           <h3 class="mt-16">Hall of Rescuers (SQLite Persistent)</h3>
-          <div class="rescues-list" id="rescuesList">No rescues logged yet. Be the first to save Station 9.</div>
+          <div class="rescues-list" id="rescuesList">No missions logged yet. Be the first to save Station 9.</div>
         </div>
 
         <div class="modal-col">

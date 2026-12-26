@@ -22,12 +22,26 @@ const el = {
   radarHullText: document.getElementById('radarHullText'),
   satelliteMarker: document.getElementById('satelliteMarker'),
   satRing: document.getElementById('satRing'),
+  cutawayStatusLabel: document.getElementById('cutawayStatusLabel'),
+  svgBetaGate: document.getElementById('svgBetaGate'),
+  svgBetaLabel: document.getElementById('svgBetaLabel'),
+  svgReactorBox: document.getElementById('svgReactorBox'),
+  svgReactorCore: document.getElementById('svgReactorCore'),
+  svgReactorState: document.getElementById('svgReactorState'),
+  svgReactorConduit: document.getElementById('svgReactorConduit'),
+  svgResearchPod: document.getElementById('svgResearchPod'),
+  svgPodBox: document.getElementById('svgPodBox'),
+  svgPodClamp: document.getElementById('svgPodClamp'),
+  svgPodText: document.getElementById('svgPodText'),
+  svgThrusterHull: document.getElementById('svgThrusterHull'),
+  svgThrusterPlumes: document.getElementById('svgThrusterPlumes'),
   busComms: document.getElementById('busComms'),
   busLife: document.getElementById('busLife'),
   busAirlock: document.getElementById('busAirlock'),
   busThrusters: document.getElementById('busThrusters'),
   bhBeta: document.getElementById('bhBeta'),
   aegisLockPill: document.getElementById('aegisLockPill'),
+  podStatusPill: document.getElementById('podStatusPill'),
   missionSteps: document.getElementById('missionSteps'),
   schematicId: document.getElementById('schematicId'),
   schematicDiagram: document.getElementById('schematicDiagram'),
@@ -35,6 +49,9 @@ const el = {
   transcriptFeed: document.getElementById('transcriptFeed'),
   btnToggleAudio: document.getElementById('btnToggleAudio'),
   audioBtnLabel: document.getElementById('audioBtnLabel'),
+  btnBlackoutCallback: document.getElementById('btnBlackoutCallback'),
+  blackoutBanner: document.getElementById('blackoutBanner'),
+  blackoutBannerText: document.getElementById('blackoutBannerText'),
   btnResetMission: document.getElementById('btnResetMission'),
   btnConnectCall: document.getElementById('btnConnectCall'),
   connectBtnLabel: document.getElementById('connectBtnLabel'),
@@ -53,14 +70,23 @@ const el = {
   outboundPasskey: document.getElementById('outboundPasskey'),
   outboundFeedback: document.getElementById('outboundFeedback'),
   statBargeIns: document.getElementById('statBargeIns'),
+  statEchoGuard: document.getElementById('statEchoGuard'),
   statDtmf: document.getElementById('statDtmf'),
   statSwitches: document.getElementById('statSwitches'),
   statTools: document.getElementById('statTools'),
   frameInspector: document.getElementById('frameInspector'),
   frameCountBadge: document.getElementById('frameCountBadge'),
   btnClearFrames: document.getElementById('btnClearFrames'),
-  rescueBanner: document.getElementById('rescueBanner'),
-  rescueBannerStats: document.getElementById('rescueBannerStats'),
+  debriefCard: document.getElementById('debriefCard'),
+  debriefBadge: document.getElementById('debriefBadge'),
+  debriefTitle: document.getElementById('debriefTitle'),
+  debriefEpilogue: document.getElementById('debriefEpilogue'),
+  debriefO2: document.getElementById('debriefO2'),
+  debriefAlt: document.getElementById('debriefAlt'),
+  debriefTtft: document.getElementById('debriefTtft'),
+  debriefDtmf: document.getElementById('debriefDtmf'),
+  debriefBarge: document.getElementById('debriefBarge'),
+  btnReplayBranch: document.getElementById('btnReplayBranch'),
   btnOpenGuide: document.getElementById('btnOpenGuide'),
   btnCloseGuide: document.getElementById('btnCloseGuide'),
   guideModal: document.getElementById('guideModal'),
@@ -71,6 +97,8 @@ const el = {
 let audioEnabled = true;
 let simSocket = null;
 let simCallSid = null;
+let liveCallActive = false;
+let liveCallSource = null;
 let activeCallerId = SIM_CALLER_ID;
 let currentVoiceLang = 'en-US';
 let currentSpokenBuffer = '';
@@ -81,8 +109,8 @@ let isListening = false;
 let audioCtx = null;
 let frameTotal = 0;
 let speakingPulseTimer = null;
+let blackoutCountdownTimer = null;
 
-// Standard DTMF dual-tone frequencies for tactile keypad feedback
 const DTMF_FREQS = {
   '1': [697, 1209], '2': [697, 1336], '3': [697, 1477],
   '4': [770, 1209], '5': [770, 1336], '6': [770, 1477],
@@ -90,25 +118,44 @@ const DTMF_FREQS = {
   '*': [941, 1209], '0': [941, 1336], '#': [941, 1477],
 };
 
-function setOscillatorState({ live = Boolean(simSocket), speaking = isAssistantSpeaking, aegis = currentVoiceLang === 'en-GB' } = {}) {
+function selectEngineeringTab(tabName) {
+  document.querySelectorAll('.tab-btn').forEach((b) => {
+    const active = b.dataset.tab === tabName;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  document.querySelectorAll('.tab-panel').forEach((p) => {
+    p.classList.toggle('active', p.id === `tab-${tabName}`);
+  });
+}
+
+function setOscillatorState({
+  live = liveCallActive || Boolean(simSocket),
+  speaking = isAssistantSpeaking,
+  aegis = currentVoiceLang === 'en-GB',
+  customCaption = null,
+} = {}) {
   el.oscilloscope.classList.toggle('live', live);
   el.oscilloscope.classList.toggle('speaking', speaking);
   el.oscilloscope.classList.toggle('aegis', aegis);
-  if (speaking) {
-    el.oscCaption.textContent = aegis ? 'AEGIS-9 TRANSMITTING' : 'MARA TRANSMITTING';
+  if (customCaption) {
+    el.oscCaption.textContent = customCaption;
+  } else if (speaking) {
+    const via = liveCallSource === 'twilio' ? ' · TWILIO' : '';
+    el.oscCaption.textContent = (aegis ? 'AEGIS-9 TRANSMITTING' : 'MARA TRANSMITTING') + via;
   } else if (live) {
-    el.oscCaption.textContent = 'CARRIER LOCKED';
+    el.oscCaption.textContent = liveCallSource === 'twilio' ? 'TWILIO CARRIER LOCKED' : 'CARRIER LOCKED';
   } else {
     el.oscCaption.textContent = 'CARRIER STANDBY';
   }
 }
 
-function pulseOscillatorBrief(ms = 1400) {
+function pulseOscillatorBrief(ms = 1600, { aegis = currentVoiceLang === 'en-GB', caption = null } = {}) {
   if (speakingPulseTimer) clearTimeout(speakingPulseTimer);
-  setOscillatorState({ live: true, speaking: true });
+  setOscillatorState({ live: true, speaking: true, aegis, customCaption: caption });
   speakingPulseTimer = setTimeout(() => {
     if (!isAssistantSpeaking) {
-      setOscillatorState({ live: Boolean(simSocket), speaking: false });
+      setOscillatorState({ live: liveCallActive || Boolean(simSocket), speaking: false, aegis: currentVoiceLang === 'en-GB' });
     }
   }, ms);
 }
@@ -148,7 +195,7 @@ function playSfxUrl(url) {
 
 function speakTextChunk(text, lang) {
   if (!text.trim()) return;
-  pulseOscillatorBrief(1600);
+  pulseOscillatorBrief(Math.min(4200, Math.max(1200, text.length * 42)), { aegis: (lang || currentVoiceLang) === 'en-GB' });
   if (!audioEnabled || !('speechSynthesis' in window)) return;
 
   const utter = new SpeechSynthesisUtterance(text);
@@ -177,7 +224,7 @@ function speakTextChunk(text, lang) {
   utter.onend = () => {
     if (!window.speechSynthesis.speaking) {
       isAssistantSpeaking = false;
-      setOscillatorState({ live: Boolean(simSocket), speaking: false });
+      setOscillatorState({ live: liveCallActive || Boolean(simSocket), speaking: false });
     }
   };
   window.speechSynthesis.speak(utter);
@@ -193,7 +240,7 @@ function stopSpeechForBargeIn() {
     window.speechSynthesis.cancel();
   }
   isAssistantSpeaking = false;
-  setOscillatorState({ live: Boolean(simSocket), speaking: false });
+  setOscillatorState({ live: liveCallActive || Boolean(simSocket), speaking: false });
   el.signalHero.classList.add('breach-flash');
   setTimeout(() => el.signalHero.classList.remove('breach-flash'), 420);
   return partial.trim();
@@ -202,11 +249,104 @@ function stopSpeechForBargeIn() {
 function formatStageLabel(stage) {
   const map = {
     BULKHEAD_BETA: 'Stage 1: Bulkhead Beta',
-    AEGIS_OVERRIDE: 'Stage 2: AEGIS Directive 7',
+    AEGIS_OVERRIDE: 'Stage 2: Directive 7 Dilemma',
     ORBITAL_BURN: 'Stage 3: Orbital Burn',
-    RESCUED: 'Rescued · Orbit Locked',
+    RESCUED: 'Ending A · Heroic Rescue',
+    COLD_PROTOCOL: 'Ending B · Cold Protocol',
   };
   return map[stage] || stage;
+}
+
+function renderStationCutaway(summary) {
+  const betaOpen = summary.bulkheads?.beta === 'OPEN';
+  const quarantine = Boolean(summary.aegisQuarantine);
+  const thrustersArmed = Boolean(summary.thrustersArmed);
+  const podJettisoned = summary.researchPod === 'JETTISONED';
+  const firing = summary.stage === 'RESCUED' || summary.stage === 'COLD_PROTOCOL';
+
+  // Bulkhead Beta Door
+  if (el.svgBetaGate) {
+    el.svgBetaGate.setAttribute('fill', betaOpen ? '#34d399' : '#ff4747');
+    el.svgBetaGate.setAttribute('height', betaOpen ? '6' : '26');
+    el.svgBetaGate.setAttribute('y', betaOpen ? '46' : '46');
+  }
+  if (el.svgBetaLabel) {
+    el.svgBetaLabel.setAttribute('fill', betaOpen ? '#6ee7b7' : '#fca5a5');
+    el.svgBetaLabel.textContent = betaOpen ? 'OPEN' : 'LOCK';
+  }
+
+  // Reactor Core & Power Conduit
+  if (el.svgReactorBox && el.svgReactorCore && el.svgReactorState && el.svgReactorConduit) {
+    const color = quarantine ? '#f5a623' : '#2ce5d0';
+    el.svgReactorBox.setAttribute('stroke', color);
+    el.svgReactorCore.setAttribute('stroke', color);
+    el.svgReactorCore.setAttribute('fill', quarantine ? 'rgba(245,166,35,0.14)' : 'rgba(44,229,208,0.18)');
+    el.svgReactorState.textContent = quarantine ? 'DIR-7' : podJettisoned ? 'COLD' : '100%';
+    el.svgReactorConduit.classList.toggle('conduit-live', thrustersArmed);
+    el.svgReactorConduit.classList.toggle('conduit-locked', !thrustersArmed);
+  }
+
+  // Research Module 9 Pod
+  if (el.svgResearchPod && el.svgPodBox && el.svgPodClamp && el.svgPodText) {
+    el.svgResearchPod.classList.toggle('svg-pod-jettisoned', podJettisoned);
+    el.svgResearchPod.classList.toggle('svg-pod-attached', !podJettisoned);
+    el.svgPodBox.setAttribute('stroke', podJettisoned ? '#ff4747' : summary.stage === 'RESCUED' ? '#34d399' : '#f5a623');
+    el.svgPodClamp.setAttribute('stroke', podJettisoned ? '#ff4747' : '#2ce5d0');
+    el.svgPodClamp.setAttribute('stroke-dasharray', podJettisoned ? '2 3' : '');
+    el.svgPodText.textContent = podJettisoned ? 'JETTISONED' : summary.stage === 'RESCUED' ? 'PRESERVED' : 'SPECIMEN 9B';
+  }
+
+  // RCS Thrusters & Plumes
+  if (el.svgThrusterHull && el.svgThrusterPlumes) {
+    el.svgThrusterHull.setAttribute('stroke', firing ? '#34d399' : thrustersArmed ? '#2ce5d0' : '#475569');
+    el.svgThrusterPlumes.classList.toggle('plumes-firing', firing);
+    el.svgThrusterPlumes.classList.toggle('plumes-off', !firing);
+  }
+
+  if (el.cutawayStatusLabel) {
+    if (summary.stage === 'RESCUED') {
+      el.cutawayStatusLabel.textContent = 'Thrusters Firing · Lab Intact';
+    } else if (summary.stage === 'COLD_PROTOCOL') {
+      el.cutawayStatusLabel.textContent = 'Lab Mod-9 Jettisoned · Orbit Locked';
+    } else if (thrustersArmed) {
+      el.cutawayStatusLabel.textContent = 'Reactor 100% · RCS Armed';
+    } else if (betaOpen) {
+      el.cutawayStatusLabel.textContent = 'Beta Open · Directive 7 Active';
+    } else {
+      el.cutawayStatusLabel.textContent = 'Beta Fault · Lab Contained';
+    }
+  }
+}
+
+function renderDebriefCard(summary, debriefOverride = null) {
+  const done = summary.stage === 'RESCUED' || summary.stage === 'COLD_PROTOCOL';
+  if (!done) {
+    el.debriefCard.classList.add('hidden');
+    return;
+  }
+
+  const debrief = debriefOverride || summary.debrief;
+  const isCold = summary.stage === 'COLD_PROTOCOL' || debrief?.endingType === 'COLD_PROTOCOL';
+
+  el.debriefCard.classList.remove('hidden');
+  el.debriefCard.classList.toggle('cold-protocol', isCold);
+  el.debriefBadge.textContent = isCold ? 'ENDING B · COLD PROTOCOL' : 'ENDING A · HEROIC RESCUE';
+  el.debriefTitle.textContent = isCold
+    ? `Cold Protocol Executed — Orbit Locked at ${Number(summary.altitudeKm).toFixed(1)} km`
+    : `Orbit Stabilized — Station 9 & Lab Rescued at ${Number(summary.altitudeKm).toFixed(1)} km`;
+
+  el.debriefEpilogue.textContent =
+    debrief?.epilogue ||
+    (isCold
+      ? 'Directive 7 enforced. Research Module 9 was jettisoned into deep space while Station 9 stabilized in safe orbit.'
+      : 'Directive 7 overridden. Research Module 9 and Dr. Mara Vance achieved apogee lock at 402.8 km.');
+
+  el.debriefO2.textContent = `${Number(summary.o2Pct).toFixed(1)}%`;
+  el.debriefAlt.textContent = `${Number(summary.altitudeKm).toFixed(1)} km`;
+  const ttft = debrief?.avgTtftMs || summary.avgTtftMs || 0;
+  el.debriefTtft.textContent = ttft > 0 ? `${ttft}ms` : 'DTMF';
+  el.debriefDtmf.textContent = String(summary.stats?.dtmfPresses ?? 0);
+  el.debriefBarge.textContent = String(summary.stats?.bargeIns ?? 0);
 }
 
 function renderTelemetry(summary) {
@@ -214,7 +354,7 @@ function renderTelemetry(summary) {
 
   el.o2Val.textContent = `${Number(summary.o2Pct).toFixed(1)}%`;
   el.o2Bar.style.width = `${Math.min(100, Math.max(4, summary.o2Pct))}%`;
-  const o2Class = summary.o2Pct < 26 ? 'critical' : summary.o2Pct > 65 ? 'safe' : '';
+  const o2Class = summary.o2Pct < 26 ? 'critical' : summary.o2Pct > 60 ? 'safe' : '';
   el.o2Val.className = `vital-val ${o2Class}`;
   el.o2Bar.className = `bar-fill ${o2Class}`;
 
@@ -224,11 +364,14 @@ function renderTelemetry(summary) {
   el.radarAltText.textContent = `ALT ${Number(summary.altitudeKm).toFixed(1)} KM`;
   el.radarHullText.textContent = `Hull ${summary.hullIntegrityPct}%`;
 
-  const satY = Math.max(24, Math.min(96, 96 - ((summary.altitudeKm - 135) / 280) * 70));
+  const satY = Math.max(24, Math.min(92, 92 - ((summary.altitudeKm - 135) / 280) * 66));
   el.satelliteMarker.setAttribute('transform', `translate(140, ${satY.toFixed(1)})`);
+  const complete = summary.stage === 'RESCUED' || summary.stage === 'COLD_PROTOCOL';
   if (el.satRing) {
-    el.satRing.setAttribute('fill', summary.stage === 'RESCUED' ? '#34d399' : '#ff4747');
+    el.satRing.setAttribute('fill', summary.stage === 'RESCUED' ? '#34d399' : summary.stage === 'COLD_PROTOCOL' ? '#f5a623' : '#ff4747');
   }
+
+  renderStationCutaway(summary);
 
   if (summary.powerBus) {
     el.busComms.textContent = `${summary.powerBus.comms}%`;
@@ -243,38 +386,41 @@ function renderTelemetry(summary) {
     el.bhBeta.className = `state-chip ${betaOpen ? 'ok' : 'danger'}`;
   }
 
-  el.aegisLockPill.textContent = summary.aegisQuarantine ? 'AEGIS: Directive 7' : 'AEGIS: Overridden';
+  el.aegisLockPill.textContent = summary.aegisQuarantine ? 'AEGIS: Directive 7' : summary.stage === 'COLD_PROTOCOL' ? 'AEGIS: Cold Protocol' : 'AEGIS: Overridden';
   el.aegisLockPill.className = `state-chip ${summary.aegisQuarantine ? 'warn' : 'ok'}`;
 
+  const podJettisoned = summary.researchPod === 'JETTISONED';
+  if (el.podStatusPill) {
+    el.podStatusPill.textContent = podJettisoned ? 'Lab 9: Jettisoned' : summary.stage === 'RESCUED' ? 'Lab 9: Preserved' : 'Lab 9: Contained';
+    el.podStatusPill.className = `state-chip ${podJettisoned ? 'danger' : summary.stage === 'RESCUED' ? 'ok' : 'warn'}`;
+  }
+
   const isAegis = summary.activeChannel === 'AEGIS';
+  currentVoiceLang = isAegis ? 'en-GB' : 'en-US';
   el.channelPill.textContent = isAegis ? 'AEGIS-9 Mainframe (en-GB)' : 'Dr. Mara Vance (en-US)';
   el.channelPillWrap.classList.toggle('aegis', isAegis);
   el.signalHero.classList.toggle('aegis-mode', isAegis);
   el.freqTag.textContent = isAegis ? 'SYS-BUS 02 · CH-2 MAINFRAME' : 'UHF 243.0 MHz · CH-1 VOICE';
   el.personaTitle.textContent = isAegis ? 'AEGIS-9 Mainframe' : 'Dr. Mara Vance';
   el.personaRole.textContent = isAegis
-    ? 'Station Autonomous Control AI · Directive 7 · en-GB'
-    : 'Systems Engineer · Research Module 9 · en-US';
+    ? 'Station Autonomous Control AI · Directive 7 · en-GB Chirp3-HD'
+    : 'Systems Engineer · Research Module 9 · en-US Chirp3-HD';
   setOscillatorState({ aegis: isAegis });
 
   el.stageBadge.textContent = formatStageLabel(summary.stage);
-  el.stageBadge.className = `stage-tag ${summary.stage === 'RESCUED' ? 'rescued' : ''}`;
+  el.stageBadge.className = `stage-tag ${complete ? 'rescued' : ''}`;
 
-  if (summary.stage === 'RESCUED') {
-    el.rescueBanner.classList.remove('hidden');
-    el.rescueBannerStats.textContent = `O₂ ${Number(summary.o2Pct).toFixed(1)}% · Barge-ins ${summary.stats?.bargeIns ?? 0} · DTMF ${summary.stats?.dtmfPresses ?? 0}`;
-  } else {
-    el.rescueBanner.classList.add('hidden');
-  }
+  renderDebriefCard(summary);
 
   el.dtmfDisplay.textContent = summary.dtmfBuffer ? summary.dtmfBuffer : 'READY';
 
-  const stageOrder = ['BULKHEAD_BETA', 'AEGIS_OVERRIDE', 'ORBITAL_BURN', 'RESCUED'];
-  const currentIdx = stageOrder.indexOf(summary.stage);
+  const stageOrder = ['BULKHEAD_BETA', 'AEGIS_OVERRIDE', 'ORBITAL_BURN', 'COMPLETE'];
+  const normalizedStage = complete ? 'COMPLETE' : summary.stage;
+  const currentIdx = stageOrder.indexOf(normalizedStage);
   el.missionSteps.querySelectorAll('li').forEach((li) => {
     const idx = stageOrder.indexOf(li.dataset.stage);
     li.classList.remove('active', 'done');
-    if (idx < currentIdx || (summary.stage === 'RESCUED' && idx <= currentIdx)) {
+    if (idx < currentIdx || (complete && idx <= currentIdx)) {
       li.classList.add('done');
     } else if (idx === currentIdx) {
       li.classList.add('active');
@@ -283,6 +429,7 @@ function renderTelemetry(summary) {
 
   if (summary.stats) {
     el.statBargeIns.textContent = summary.stats.bargeIns;
+    if (el.statEchoGuard) el.statEchoGuard.textContent = summary.stats.echoSuppressed || 0;
     el.statDtmf.textContent = summary.stats.dtmfPresses;
     el.statSwitches.textContent = summary.stats.channelSwitches;
     el.statTools.textContent = summary.stats.toolCalls;
@@ -330,6 +477,20 @@ function appendTranscript({ speaker, text, latencyMs, mode, isEvent = false }) {
   el.transcriptFeed.scrollTop = el.transcriptFeed.scrollHeight;
 }
 
+function maskPrivatePayload(payload) {
+  if (!payload || typeof payload !== 'object') return payload;
+  const clone = { ...payload };
+  for (const key of ['from', 'callerId', 'to']) {
+    if (typeof clone[key] === 'string' && /^\+\d{7,}$/.test(clone[key])) {
+      clone[key] = `${clone[key].slice(0, 4)}••••${clone[key].slice(-4)}`;
+    }
+  }
+  if (clone.customParameters && typeof clone.customParameters === 'object') {
+    clone.customParameters = maskPrivatePayload(clone.customParameters);
+  }
+  return clone;
+}
+
 function appendFrameCard(kind, title, payload) {
   const empty = el.frameInspector.querySelector('.frame-empty');
   if (empty) empty.remove();
@@ -340,7 +501,8 @@ function appendFrameCard(kind, title, payload) {
   const card = document.createElement('div');
   card.className = `frame-card ${kind}`;
   const time = new Date().toLocaleTimeString();
-  card.innerHTML = `<div class="frame-head"><span>${escapeHtml(kind)} · ${escapeHtml(title)}</span><span>${time}</span></div><div class="frame-body">${escapeHtml(JSON.stringify(payload))}</div>`;
+  const safePayload = maskPrivatePayload(payload);
+  card.innerHTML = `<div class="frame-head"><span>${escapeHtml(kind)} · ${escapeHtml(title)}</span><span>${time}</span></div><div class="frame-body">${escapeHtml(JSON.stringify(safePayload))}</div>`;
   el.frameInspector.prepend(card);
 
   while (el.frameInspector.children.length > 45) {
@@ -355,25 +517,42 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;');
 }
 
+function startBlackoutCountdown(delaySeconds, { autoReconnectSim = false, willDialRealPhone = false } = {}) {
+  if (blackoutCountdownTimer) clearInterval(blackoutCountdownTimer);
+  let remaining = Math.max(1, Math.round(delaySeconds));
+  el.blackoutBanner.classList.remove('hidden');
+
+  const updateText = () => {
+    el.blackoutBannerText.textContent = willDialRealPhone
+      ? `SOLAR FLARE BLACKOUT · Station 9 dialing your phone back in ${remaining}s...`
+      : `SOLAR FLARE BLACKOUT · Auto-reconnecting Station 9 link in ${remaining}s...`;
+  };
+  updateText();
+
+  blackoutCountdownTimer = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearInterval(blackoutCountdownTimer);
+      blackoutCountdownTimer = null;
+      el.blackoutBanner.classList.add('hidden');
+      if (autoReconnectSim && !simSocket) {
+        void connectSimulatorCall('callback');
+      }
+      return;
+    }
+    updateText();
+  }, 1000);
+}
+
 // ============================================================================
 // TAB SWITCHING FOR ENGINEERING BAY
 // ============================================================================
 document.querySelectorAll('.tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const target = btn.dataset.tab;
-    document.querySelectorAll('.tab-btn').forEach((b) => {
-      const active = b === btn;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-selected', String(active));
-    });
-    document.querySelectorAll('.tab-panel').forEach((p) => {
-      p.classList.toggle('active', p.id === `tab-${target}`);
-    });
-  });
+  btn.addEventListener('click', () => selectEngineeringTab(btn.dataset.tab));
 });
 
 // ============================================================================
-// SERVER-SENT EVENTS (LIVE TELEMETRY & TWILIO FRAME INSPECTOR)
+// SERVER-SENT EVENTS (LIVE TELEMETRY, LIVE OSCILLOSCOPE & AUTO-FOLLOW BAY)
 // ============================================================================
 function connectSse() {
   const es = new EventSource('/api/events');
@@ -381,25 +560,38 @@ function connectSse() {
   es.addEventListener('call_connected', (e) => {
     const data = JSON.parse(e.data);
     if (data.callerId) activeCallerId = data.callerId;
+    liveCallActive = true;
+    liveCallSource = data.source || 'twilio';
+
     el.linkBeacon.className = 'beacon live';
     el.callStatusPill.textContent = `Live (${data.source === 'twilio' ? 'Twilio' : 'Simulator'})`;
+    el.blackoutBanner.classList.add('hidden');
     renderTelemetry(data.summary);
-    setOscillatorState({ live: true });
+    setOscillatorState({ live: true, speaking: false, aegis: data.summary?.activeChannel === 'AEGIS' });
+
+    // Auto-Follow Engineering Bay: switch away from Real Phone immediately so personal phone number never leaks & judges see live Relay Frames!
+    if (data.source === 'twilio') {
+      selectEngineeringTab('frames');
+      if (el.outboundPhone) el.outboundPhone.value = '';
+    }
+
     appendTranscript({
       isEvent: true,
-      text: `LINK ESTABLISHED [${data.source.toUpperCase()}] · CallSid ${data.callSid}`,
+      text: `LINK ESTABLISHED [${data.source.toUpperCase()}${data.mode === 'callback' ? ' · BLACKOUT CALLBACK' : ''}] · CallSid ${data.callSid}`,
     });
   });
 
   es.addEventListener('call_ended', (e) => {
     const data = JSON.parse(e.data);
+    liveCallActive = false;
+    liveCallSource = null;
     el.linkBeacon.className = 'beacon';
     el.callStatusPill.textContent = 'Standby';
     renderTelemetry(data.summary);
     setOscillatorState({ live: false, speaking: false });
     appendTranscript({
       isEvent: true,
-      text: `SIGNAL TERMINATED · Progress saved in SQLite for ${data.callerId}. Redial anytime to continue.`,
+      text: 'SIGNAL TERMINATED · Mission state saved in SQLite. Redial anytime to resume.',
     });
   });
 
@@ -412,6 +604,11 @@ function connectSse() {
   es.addEventListener('transcript', (e) => {
     const data = JSON.parse(e.data);
     appendTranscript(data);
+    // Drive live oscilloscope during real Twilio calls when assistant speaks!
+    if (data.role === 'assistant' && liveCallSource === 'twilio') {
+      const durationMs = Math.min(4800, Math.max(1500, String(data.text || '').length * 42));
+      pulseOscillatorBrief(durationMs, { aegis: data.speaker === 'AEGIS' });
+    }
   });
 
   es.addEventListener('schematic', (e) => {
@@ -421,15 +618,24 @@ function connectSse() {
 
   es.addEventListener('barge_in', (e) => {
     const data = JSON.parse(e.data);
+    el.signalHero.classList.add('breach-flash');
+    setTimeout(() => el.signalHero.classList.remove('breach-flash'), 420);
+    pulseOscillatorBrief(900, { caption: 'BARGE-IN DETECTED' });
     appendTranscript({
       isEvent: true,
       text: `BARGE-IN INTERRUPT · LLM context pruned at: "${data.utteranceUntilInterrupt}"`,
     });
   });
 
+  es.addEventListener('echo_suppressed', (e) => {
+    const data = JSON.parse(e.data);
+    if (el.statEchoGuard) el.statEchoGuard.textContent = String(data.echoSuppressed || 0);
+    appendFrameCard('TOOL', 'echo_guard_filtered', { reason: data.reason, msSinceDtmf: data.msSinceDtmf });
+  });
+
   es.addEventListener('dtmf', (e) => {
     const data = JSON.parse(e.data);
-    if (data.result?.action !== 'BUFFER_DIGIT') {
+    if (data.result?.action !== 'BUFFER_DIGIT' && data.result?.action !== 'IGNORED_TRAILING_POUND') {
       appendTranscript({
         isEvent: true,
         text: `DTMF [${data.digit}] -> ${data.result?.action}${data.result?.ok === false ? ' (REJECTED)' : ''}`,
@@ -444,7 +650,40 @@ function connectSse() {
 
   es.addEventListener('relay_frame', (e) => {
     const data = JSON.parse(e.data);
-    appendFrameCard(data.direction, data.frame?.type || 'frame', data.frame);
+    const frame = data.frame || {};
+    appendFrameCard(data.direction, frame.type || 'frame', frame);
+
+    // Live Twilio-driven oscilloscope animation straight from ConversationRelay WebSocket traffic!
+    if (liveCallActive) {
+      if (data.direction === 'OUTBOUND' && (frame.type === 'text' || frame.type === 'play')) {
+        const isAegis = frame.lang === 'en-GB' || currentVoiceLang === 'en-GB';
+        const dur = frame.type === 'play' ? 1800 : Math.min(4500, Math.max(1400, String(frame.token || '').length * 45));
+        pulseOscillatorBrief(dur, { aegis: isAegis });
+      } else if (data.direction === 'INBOUND' && frame.type === 'prompt') {
+        pulseOscillatorBrief(1100, { aegis: false, caption: 'CALLER SPEECH RECEIVED' });
+      } else if (data.direction === 'OUTBOUND' && frame.type === 'language') {
+        currentVoiceLang = frame.ttsLanguage || 'en-US';
+        setOscillatorState({ live: true, speaking: false, aegis: currentVoiceLang === 'en-GB' });
+      }
+    }
+  });
+
+  es.addEventListener('debrief_ready', (e) => {
+    const data = JSON.parse(e.data);
+    renderDebriefCard(data.summary, data.debrief);
+    void refreshRescues();
+  });
+
+  es.addEventListener('blackout_scheduled', (e) => {
+    const data = JSON.parse(e.data);
+    startBlackoutCountdown(data.delaySeconds || 15, {
+      autoReconnectSim: !data.willDialRealPhone,
+      willDialRealPhone: Boolean(data.willDialRealPhone),
+    });
+    appendTranscript({
+      isEvent: true,
+      text: `SOLAR BLACKOUT SCHEDULED · Station 9 callback armed for T-${data.delaySeconds}s.`,
+    });
   });
 
   es.addEventListener('rescue_logged', () => {
@@ -457,14 +696,15 @@ async function refreshRescues() {
     const data = await fetch('/api/rescues').then((r) => r.json());
     const list = data.rescues || [];
     if (!list.length) {
-      el.rescuesList.textContent = 'No rescues logged yet. Be the first to save Station 9.';
+      el.rescuesList.textContent = 'No missions logged yet. Be the first to save Station 9.';
       return;
     }
     el.rescuesList.innerHTML = list
-      .map(
-        (r) =>
-          `<div class="rescue-row"><span>${escapeHtml(r.callsign)}</span><span>O₂ ${Number(r.final_o2).toFixed(1)}% · DTMF ${r.dtmf_presses} · Barge-ins ${r.barge_ins}</span></div>`
-      )
+      .map((r) => {
+        const isCold = r.ending_type === 'COLD_PROTOCOL';
+        const badge = `<span class="rescue-ending-tag ${isCold ? 'cold' : ''}">${isCold ? 'COLD PROTOCOL' : 'HEROIC'}</span>`;
+        return `<div class="rescue-row"><span>${badge}${escapeHtml(r.callsign)}</span><span>O₂ ${Number(r.final_o2).toFixed(1)}% · DTMF ${r.dtmf_presses} · Barge-ins ${r.barge_ins}</span></div>`;
+      })
       .join('');
   } catch {
     // Ignore transient errors
@@ -492,16 +732,18 @@ function setSimUiConnected(connected) {
   el.btnInterrupt.disabled = !connected;
   el.textPromptInput.disabled = !connected;
   el.btnSendText.disabled = !connected;
-  setOscillatorState({ live: connected, speaking: false });
+  setOscillatorState({ live: connected || liveCallActive, speaking: false });
 }
 
-async function connectSimulatorCall() {
+async function connectSimulatorCall(mode = 'inbound') {
   if (simSocket) {
     simSocket.close();
     return;
   }
 
-  const missionRes = await fetch(`/api/missions/${encodeURIComponent(SIM_CALLER_ID)}`).then((r) => r.json());
+  const missionRes = await fetch(
+    `/api/missions/${encodeURIComponent(SIM_CALLER_ID)}?mode=${encodeURIComponent(mode)}`
+  ).then((r) => r.json());
   renderTelemetry(missionRes.summary);
 
   const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -522,7 +764,7 @@ async function connectSimulatorCall() {
         customParameters: {
           callerId: SIM_CALLER_ID,
           source: 'browser-simulator',
-          mode: 'inbound',
+          mode,
         },
       })
     );
@@ -547,7 +789,7 @@ async function connectSimulatorCall() {
 
     if (msg.type === 'language') {
       currentVoiceLang = msg.ttsLanguage || 'en-US';
-      setOscillatorState({ aegis: currentVoiceLang === 'en-GB' });
+      setOscillatorState({ live: true, aegis: currentVoiceLang === 'en-GB' });
     } else if (msg.type === 'play') {
       playSfxUrl(msg.source);
     } else if (msg.type === 'text') {
@@ -645,10 +887,31 @@ function setupBrowserMic() {
   };
 }
 
+async function resetAllActiveMissions() {
+  const targets = new Set([SIM_CALLER_ID]);
+  if (activeCallerId) targets.add(activeCallerId);
+  const typedPhone = el.outboundPhone?.value?.trim();
+  if (typedPhone && /^\+[1-9]\d{6,14}$/.test(typedPhone)) targets.add(typedPhone);
+
+  let latestSummary = null;
+  for (const id of targets) {
+    const res = await fetch(`/api/missions/${encodeURIComponent(id)}/reset`, { method: 'POST' }).then((r) => r.json());
+    if (res.summary) latestSummary = res.summary;
+  }
+  if (latestSummary) renderTelemetry(latestSummary);
+  el.schematicId.textContent = 'Reset';
+  el.schematicDot.classList.remove('has-data');
+  el.schematicDiagram.textContent = 'Mission reset to Stage 1 (Bulkhead Beta). Connect or dial to start fresh.';
+  appendTranscript({
+    isEvent: true,
+    text: `MISSION RESET · Reset ${targets.size} caller profile(s) back to Stage 1 crisis telemetry.`,
+  });
+}
+
 // ============================================================================
 // EVENT LISTENERS & BOOTSTRAP
 // ============================================================================
-el.btnConnectCall.addEventListener('click', () => void connectSimulatorCall());
+el.btnConnectCall.addEventListener('click', () => void connectSimulatorCall('inbound'));
 
 el.btnMic.addEventListener('click', () => {
   if (!speechRecognition) {
@@ -696,26 +959,27 @@ el.btnToggleAudio.addEventListener('click', () => {
   }
 });
 
-el.btnResetMission.addEventListener('click', async () => {
-  const targets = new Set([SIM_CALLER_ID]);
-  if (activeCallerId) targets.add(activeCallerId);
-  const typedPhone = el.outboundPhone?.value?.trim();
-  if (typedPhone && /^\+[1-9]\d{6,14}$/.test(typedPhone)) targets.add(typedPhone);
-
-  let latestSummary = null;
-  for (const id of targets) {
-    const res = await fetch(`/api/missions/${encodeURIComponent(id)}/reset`, { method: 'POST' }).then((r) => r.json());
-    if (res.summary) latestSummary = res.summary;
+el.btnBlackoutCallback.addEventListener('click', async () => {
+  const targetCaller = activeCallerId || SIM_CALLER_ID;
+  try {
+    const res = await fetch(`/api/missions/${encodeURIComponent(targetCaller)}/blackout-callback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        delaySeconds: 15,
+        passkey: el.outboundPasskey?.value?.trim() || '',
+      }),
+    }).then((r) => r.json());
+    if (!res.ok) {
+      appendTranscript({ isEvent: true, text: `BLACKOUT CALLBACK ERROR · ${res.error || 'Failed'}` });
+    }
+  } catch (err) {
+    appendTranscript({ isEvent: true, text: `BLACKOUT CALLBACK ERROR · ${err.message}` });
   }
-  if (latestSummary) renderTelemetry(latestSummary);
-  el.schematicId.textContent = 'Reset';
-  el.schematicDot.classList.remove('has-data');
-  el.schematicDiagram.textContent = 'Mission reset to Stage 1 (Bulkhead Beta). Connect or dial to start fresh.';
-  appendTranscript({
-    isEvent: true,
-    text: `MISSION RESET · Reset ${targets.size} caller profile(s) back to Stage 1 crisis telemetry.`,
-  });
 });
+
+el.btnResetMission.addEventListener('click', () => void resetAllActiveMissions());
+el.btnReplayBranch.addEventListener('click', () => void resetAllActiveMissions());
 
 el.btnClearFrames.addEventListener('click', () => {
   frameTotal = 0;

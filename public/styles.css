@@ -1367,11 +1367,232 @@ html, body {
   padding-bottom: 0;
 }
 
+/* Solar Blackout Countdown Banner */
+.blackout-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 9px 18px;
+  background: rgba(245, 166, 35, 0.14);
+  border-bottom: 1px solid rgba(245, 166, 35, 0.45);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #fde68a;
+}
+
+.blackout-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--signal-aegis);
+  animation: beaconPulse 0.9s ease-in-out infinite;
+}
+
+/* Post-Call Black Box Mission Debrief Card */
+.debrief-card {
+  padding: 14px 20px;
+  background: rgba(52, 211, 153, 0.1);
+  border-bottom: 1px solid rgba(52, 211, 153, 0.42);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.debrief-card.cold-protocol {
+  background: rgba(245, 166, 35, 0.1);
+  border-bottom-color: rgba(245, 166, 35, 0.48);
+}
+
+.debrief-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.debrief-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.debrief-heading strong {
+  font-size: 0.92rem;
+  color: #ecfdf5;
+}
+
+.debrief-card.cold-protocol .debrief-heading strong {
+  color: #fef3c7;
+}
+
+.debrief-badge {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: rgba(52, 211, 153, 0.22);
+  border: 1px solid rgba(52, 211, 153, 0.55);
+  color: #6ee7b7;
+}
+
+.debrief-card.cold-protocol .debrief-badge {
+  background: rgba(245, 166, 35, 0.2);
+  border-color: rgba(245, 166, 35, 0.6);
+  color: #fcd34d;
+}
+
+.debrief-epilogue {
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-primary);
+  max-width: 74ch;
+}
+
+.debrief-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-secondary);
+}
+
+.debrief-metrics strong {
+  color: var(--ink-primary);
+  margin-left: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Interactive Station 9 Cutaway SVG */
+.cutaway-wrap {
+  padding: 10px 14px 2px;
+}
+
+.cutaway-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+}
+
+.conduit-locked {
+  stroke: #f5a623;
+  opacity: 0.55;
+}
+
+.conduit-live {
+  stroke: #2ce5d0;
+  stroke-width: 3;
+  stroke-dasharray: 6 4;
+  animation: conduitFlow 0.75s linear infinite;
+}
+
+@keyframes conduitFlow {
+  from { stroke-dashoffset: 20; }
+  to   { stroke-dashoffset: 0; }
+}
+
+.svg-pod-attached {
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.75s ease;
+}
+
+.svg-pod-jettisoned {
+  transform: translate(18px, -16px) rotate(-9deg);
+  opacity: 0.38;
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.75s ease;
+}
+
+.plumes-off {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.plumes-firing {
+  opacity: 1;
+  animation: plumeFlicker 0.24s ease-in-out infinite alternate;
+}
+
+@keyframes plumeFlicker {
+  from { opacity: 0.72; transform: scaleX(0.95); transform-origin: 319px 59px; }
+  to   { opacity: 1; transform: scaleX(1.06); transform-origin: 319px 59px; }
+}
+
+.rescue-ending-tag {
+  font-size: 0.64rem;
+  padding: 1px 5px;
+  border-radius: 3px;
+  margin-right: 6px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  color: #6ee7b7;
+}
+
+.rescue-ending-tag.cold {
+  border-color: rgba(245, 166, 35, 0.55);
+  color: #fcd34d;
+}
+
+/* Mobile & Tablet Responsive Polish */
+@media (max-width: 768px) {
+  .flight-bar {
+    padding: 10px 14px;
+  }
+  .flight-deck {
+    padding: 12px 12px 24px;
+  }
+  .signal-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .oscilloscope {
+    align-items: flex-start;
+    width: 100%;
+  }
+  .telemetry-counters {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .keypad-reference {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .bus-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .flight-readouts {
+    width: 100%;
+  }
+  .readout-chip {
+    flex: 1 1 auto;
+  }
+  .flight-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .flight-actions .btn {
+    flex: 1 1 auto;
+  }
+  .transcript-feed {
+    height: 280px;
+  }
+}
+
 /* Reduced Motion Respect */
 @media (prefers-reduced-motion: reduce) {
   .beacon,
+  .blackout-dot,
   .pulse-ring,
-  .wave-bars span {
+  .wave-bars span,
+  .conduit-live,
+  .plumes-firing {
     animation: none !important;
     transition: none !important;
   }
