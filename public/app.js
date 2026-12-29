@@ -478,15 +478,16 @@ function appendTranscript({ speaker, text, latencyMs, mode, isEvent = false }) {
 }
 
 function maskPrivatePayload(payload) {
-  if (!payload || typeof payload !== 'object') return payload;
-  const clone = { ...payload };
-  for (const key of ['from', 'callerId', 'to']) {
-    if (typeof clone[key] === 'string' && /^\+\d{7,}$/.test(clone[key])) {
-      clone[key] = `${clone[key].slice(0, 4)}••••${clone[key].slice(-4)}`;
-    }
+  if (typeof payload === 'string') {
+    return payload.replace(/\+\d{7,15}/g, (m) => `${m.slice(0, 4)}••••${m.slice(-4)}`);
   }
-  if (clone.customParameters && typeof clone.customParameters === 'object') {
-    clone.customParameters = maskPrivatePayload(clone.customParameters);
+  if (Array.isArray(payload)) {
+    return payload.map((item) => maskPrivatePayload(item));
+  }
+  if (!payload || typeof payload !== 'object') return payload;
+  const clone = {};
+  for (const [key, val] of Object.entries(payload)) {
+    clone[key] = maskPrivatePayload(val);
   }
   return clone;
 }
